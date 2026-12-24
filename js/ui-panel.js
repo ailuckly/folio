@@ -564,6 +564,7 @@ const HOW = tr`<section><div class="how">
   ['R', 'Back to where you were'],
   ['+ − 0', 'Zoom'],
   ['M', 'Reading glass'],
+  ['F', 'Full screen'],
   ['L', 'Light and room'],
 ]
   .map(([k, w]) => `<kbd>${k}</kbd><span>${tr(w)}</span>`)

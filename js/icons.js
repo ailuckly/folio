@@ -60,6 +60,8 @@ export const ICON = {
   broad: svg('<path d="M5 3.6h14v16.8H5z"/><path d="M9.6 9.2h4.8M9.6 12h4.8M9.6 14.8h4.8" stroke-width="1.3"/>'),
   dim: svg(`<circle cx="12" cy="12" r="3"/>${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => dot(+(12 + 6.4 * Math.cos((i * Math.PI) / 4)).toFixed(2), +(12 + 6.4 * Math.sin((i * Math.PI) / 4)).toFixed(2), 0.85)).join('')}`),
   bright: svg('<circle cx="12" cy="12" r="4.1"/><path d="M18.90 12.00L21.30 12.00M16.88 16.88L18.58 18.58M12.00 18.90L12.00 21.30M7.12 16.88L5.42 18.58M5.10 12.00L2.70 12.00M7.12 7.12L5.42 5.42M12.00 5.10L12.00 2.70M16.88 7.12L18.58 5.42"/>'),
+  full: svg('<path d="M9 4.6H4.6V9M15 4.6h4.4V9M9 19.4H4.6V15M15 19.4h4.4V15"/>'),
+  unfull: svg('<path d="M4.6 9H9V4.6M19.4 9H15V4.6M4.6 15H9v4.4M19.4 15H15v4.4"/>'),
   calm: svg('<path d="M4 12h16"/>'),
   lively: svg('<path d="M3.4 12c1.4-6.4 2.9-6.4 4.3 0s2.9 6.4 4.3 0 2.9-6.4 4.3 0 2.9 6.4 4.3 0"/>'),
   press: svg('<path d="M2.8 13.4c4.6-5.2 8.4-7.6 18.4-4.6-6.4.6-10.6 7.4-18.4 4.6z" fill="currentColor"/>'),

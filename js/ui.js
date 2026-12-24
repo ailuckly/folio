@@ -59,6 +59,9 @@ export class UI {
     const r = () => this.app.reader;
     const on = (id, fn) => $(id).addEventListener('click', fn);
     on('rb-close', () => r().close());
+    on('full-btn', () => this.toggleFull());
+    $('full-btn').hidden = !document.fullscreenEnabled; // (an iPhone has none)
+    document.addEventListener('fullscreenchange', () => setIcon($('full-btn'), document.fullscreenElement ? 'unfull' : 'full', document.fullscreenElement ? 'Leave full screen' : 'Full screen'));
     on('rb-prev', () => r().prev());
     on('rb-next', () => r().next());
     on('rb-bookmark', () => r().toggleBookmark());
@@ -201,6 +204,12 @@ export class UI {
   setCount(n) {
     $('empty').hidden = n > 0;
     for (const id of ['details-btn', 'now-btn', 'find-btn', 'sort-btn']) $(id).disabled = n === 0;
+  }
+
+  /** The whole screen for the book, without the browser around it, and back. (Esc leaves it too.) */
+  toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (document.fullscreenEnabled) document.documentElement.requestFullscreen().catch(() => {});
   }
 
   setTheme(theme) {

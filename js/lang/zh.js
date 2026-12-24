@@ -14,6 +14,8 @@ export default {
   'Light and room': '灯光与房间',
   'Add books': '添加书',
   Settings: '设置',
+  'Full screen': '全屏',
+  'Leave full screen': '退出全屏',
   'What was found': '搜索结果',
   'The one before': '上一处',
   'The next one': '下一处',

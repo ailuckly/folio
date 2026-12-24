@@ -129,7 +129,8 @@ svg {
   outline: none;
 }
 body[data-mode='shelf'] .r,
-body[data-mode='reading'] .s {
+body[data-mode='reading'] .s,
+html:not(:fullscreen) body[data-mode='shelf'] #full-btn {
   display: none;
 }
 
@@ -1943,6 +1944,10 @@ body[data-mode='reading'] #empty {
   }
   .ib {
     min-width: 42px;
+  }
+  /* (all nine of them, on a phone) */
+  body[data-mode='reading'] #bar:has(#type-btn:not([hidden])):has(#full-btn:not([hidden])) .ib {
+    min-width: 36px;
   }
   .cols {
     flex-direction: column;

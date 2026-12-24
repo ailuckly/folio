@@ -1514,7 +1514,8 @@ class App {
       if (this.ui.escape()) return;
       if (this.peek) return this.clearPeek();
     }
-    if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f')) {
+    // (⌃⌘F is the Mac's own, for a window that fills the screen)
+    if (e.key === '/' || (e.ctrlKey !== e.metaKey && e.key.toLowerCase() === 'f')) {
       if (this.metas.length) this.ui.openSearch();
       e.preventDefault();
       return;
@@ -1522,6 +1523,11 @@ class App {
     const plain = !e.ctrlKey && !e.metaKey;
     if (plain && (e.key === 'l' || (e.key === 'c' && this.reader.isOpen))) {
       this.ui.toggleLightPop();
+      e.preventDefault();
+      return;
+    }
+    if (plain && e.key === 'f' && !e.repeat && !e.getModifierState('Fn') && (this.reader.isOpen || document.fullscreenElement)) {
+      this.ui.toggleFull();
       e.preventDefault();
       return;
     }

@@ -7,6 +7,7 @@
 // words), q (the words of the book it was stuck to, if any), at (when it was last written on) }].
 import { clamp } from './anim.js';
 import * as store from './store.js';
+import { tr } from './lang.js';
 
 export const NOTE_SIZE = 0.068; // of the page's width
 export const NOTE_COLORS = [
@@ -94,7 +95,7 @@ export class Notes {
     if (!this.meta) return;
     store.putBook(this.meta).catch((e) => {
       console.warn('save notes', e);
-      this.app.ui.toast('No room left: your last note could not be saved', 6000);
+      this.app.ui.toast(tr('No room left: your last note could not be saved'), 6000);
     });
   }
 
@@ -148,7 +149,7 @@ export class Notes {
     this.placing = on;
     this.app.ui.syncPlacing(on);
     this.app.canvas.style.cursor = on ? 'copy' : 'default';
-    if (on) this.app.ui.toast('Tap the page where the note goes', 2600);
+    if (on) this.app.ui.toast(tr('Tap the page where the note goes'), 2600);
     else this.app.ui.hideToast();
   }
 

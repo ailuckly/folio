@@ -2,6 +2,7 @@
 import { ICON, nameIt } from './icons.js';
 import { clamp } from './anim.js';
 import { FLAG_COLORS, flagsOf } from './markers.js';
+import { tr } from './lang.js';
 import { NOTE_COLORS } from './notes.js';
 import { $, ask, binRow, choose, esc, typing } from './ui-common.js';
 
@@ -56,7 +57,7 @@ export class NotesUI {
     text.value = note.t;
     $('note-quote').textContent = note.q || '';
     $('note-quote').hidden = !note.q;
-    $('note-foot').innerHTML = `<div class="inks" role="radiogroup" aria-label="Colour">${NOTE_COLORS.map((c) => `<button type="button" class="dot" role="radio" data-color="${c.id}" aria-label="${c.name}" title="${c.name}" style="background:rgb(${c.rgb.join(',')})"></button>`).join('')}</div>
+    $('note-foot').innerHTML = tr`<div class="inks" role="radiogroup" aria-label="Colour">${NOTE_COLORS.map((c) => `<button type="button" class="dot" role="radio" data-color="${c.id}" aria-label="${c.name}" title="${c.name}" style="background:rgb(${c.rgb.join(',')})"></button>`).join('')}</div>
       ${binRow('note-del', 'Delete this note', 'Delete it')}<button type="button" class="btn main" data-act="done" aria-label="Done" title="Done">${ICON.check}</button>`;
     ask($('note-foot'), 'note-del', () => {
       const gone = this.noteOpen;
@@ -131,10 +132,10 @@ export class NotesUI {
     const flags = flagsOf(meta);
     if (meta.rtl) flags.reverse();
     const marked = flags.some((f) => f.spread === r.s);
-    box.innerHTML = `${marked ? '' : `<button type="button" class="btn" data-act="flag-here">${ICON.flag}Bookmark this page</button>`}
-      ${flags.length ? '' : `<div class="none" role="img" aria-label="No bookmarks yet">${ICON.flag}</div>`}
+    box.innerHTML = `${marked ? '' : tr`<button type="button" class="btn" data-act="flag-here">${ICON.flag}Bookmark this page</button>`}
+      ${flags.length ? '' : tr`<div class="none" role="img" aria-label="No bookmarks yet">${ICON.flag}</div>`}
       <ul class="rows notes flags">${flags
-        .map((f) => `<li class="flag${f.spread === r.s ? ' at' : ''}" data-s="${f.spread}" style="--flag:${f.tone}"><button type="button" class="strip" data-act="tone" aria-label="Another colour" title="Another colour"><i></i></button><input value="${esc(f.name)}" placeholder="${esc(chapter(f.page) || 'Bookmark')}" aria-label="The bookmark's name" autocomplete="off" enterkeyhint="done"><button type="button" class="n" data-page="${f.page}" aria-label="Go to page ${esc(f.label)}">${esc(f.label)}</button><button type="button" class="ib" data-act="drop" aria-pressed="true"></button></li>`)
+        .map((f) => tr`<li class="flag${f.spread === r.s ? ' at' : ''}" data-s="${f.spread}" style="--flag:${f.tone}"><button type="button" class="strip" data-act="tone" aria-label="Another colour" title="Another colour"><i></i></button><input value="${esc(f.name)}" placeholder="${esc(chapter(f.page) || tr('Bookmark'))}" aria-label="The bookmark's name" autocomplete="off" enterkeyhint="done"><button type="button" class="n" data-page="${f.page}" aria-label="Go to page ${esc(f.label)}">${esc(f.label)}</button><button type="button" class="ib" data-act="drop" aria-pressed="true"></button></li>`)
         .join('')}</ul>`;
     const here = box.querySelector('[data-act="flag-here"]');
     if (here)

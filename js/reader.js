@@ -215,7 +215,7 @@ export class Reader {
         if (!blob) throw new Error('The PDF file for this book is missing.');
         return blob.arrayBuffer();
       })
-      .then((buf) => openPdf(buf))
+      .then((buf) => openPdf(buf, this.meta.rev))
       .then((doc) => {
         if (!this.active || this.visit !== visit) {
           doc.destroy();
@@ -250,6 +250,12 @@ export class Reader {
 
   close() {
     if (!this.active || this.phase === 'closing') return;
+    if (this.quarter && this.phase === 'reading') {
+      // (turned round: upright first, then back to the shelf)
+      this.turnRound(-this.quarter);
+      this.shutting = !this.quarter;
+      if (this.shutting) return;
+    }
     this.showShelf(true);
     // whatever is in the air lands where it was going (a leaf in your hand, on the nearer side)
     this.lifted = null;
@@ -320,6 +326,7 @@ export class Reader {
     this.s = this.sTarget;
     this.tl = 99;
     this.update(0, app.clock);
+    this.updateBar();
     // (it never swung open: the light it lies in, all at once)
     this.placeLightFrame();
     this.rigNow();
@@ -375,6 +382,7 @@ export class Reader {
     for (const leaf of this.ends) this.ageLeaf(leaf); // (its endpapers' stains are given back)
     this.phase = null;
     app.camera.zoom = 1;
+    this.quarter = this.roll = 0;
     app.shelf.syncMarkers(this.entry); // its flags as you left them
     app.shelf.syncPaper(this.entry); // and its page block, a little more read
     if (!again && app.onReaderClosed) app.onReaderClosed(this.entry);
@@ -474,6 +482,11 @@ export class Reader {
         clearTimeout(this._saveT); // (where you are on the page belongs to your place)
         this._saveT = setTimeout(() => this.saveSpread(), 600);
       }
+    }
+
+    if (this.shutting && Math.abs(this.roll) < 0.02) {
+      this.shutting = false;
+      this.close();
     }
 
     // leaves in the air, and the stacks they leave and land on
@@ -1152,7 +1165,9 @@ export class Reader {
         if (!this.zoomed) return false;
         // (held down, by small steps one after another)
         const by = (e.repeat ? 0.035 : 0.12) * this.app.height * this.worldPerPx(this.zoomTarget);
-        this.panTarget.y += k === 'ArrowUp' ? by : -by;
+        const [px, py] = this.laid(0, k === 'ArrowUp' ? -by : by);
+        this.panTarget.x += px;
+        this.panTarget.y -= py;
         this.clampPan();
         this.app.invalidate();
         return true;
@@ -1184,6 +1199,10 @@ export class Reader {
         return true;
       case 'n':
         this.startNote();
+        return true;
+      case 't':
+      case 'T':
+        this.turnRound(e.shiftKey ? -1 : 1);
         return true;
       case 'Escape':
         if (this.placing) this.startNote(false);

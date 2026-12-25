@@ -68,6 +68,7 @@ export class UI {
     on('rb-back', () => r().returnToFinger());
     on('rb-undo', () => r().undo());
     on('rb-redo', () => r().undo(true));
+    on('rb-turn', () => r().turnRound(1));
     on('rb-mag', () => this.app.toggleMagnifier());
     on('rb-pages', () => this.toggleGoto());
     on('bar-name', () => {
@@ -323,7 +324,7 @@ export class UI {
     if (document.activeElement === num) num.placeholder = name(at); // (a number is being typed)
     else num.value = name(at);
     fill($('goto-range'));
-    $('goto-of').textContent = `/ ${name(this.app.reader.meta.rtl ? s.first : s.pages)}`;
+    $('goto-of').textContent = `/ ${this.app.reader.nums ? this.app.reader.nums.last : s.pages}`;
     if (document.activeElement !== $('goto-own')) $('goto-own').value = /^\(/.test(name(at)) ? '' : name(at);
     const flags = (this.app.reader.meta && this.app.reader.meta.bookmarks) || [];
     const { from } = this.app.reader.d;

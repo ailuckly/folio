@@ -1919,7 +1919,7 @@ body[data-mode='reading'] #empty {
     width: 38px;
   }
   /* (with a way back or a redo beside them, everything moves up a little) */
-  #tray:has(#rb-back:not([hidden]), #rb-redo:not([hidden])) :is(.tray-tools button, #rb-undo, #rb-redo, #rb-note) {
+  #tray:has(#rb-back:not([hidden]), #rb-redo:not([hidden])) :is(.tray-tools button, #rb-undo, #rb-redo, #rb-note, #rb-turn) {
     width: 33px;
     min-width: 33px;
   }
@@ -1932,6 +1932,9 @@ body[data-mode='reading'] #empty {
   #tray:has(#rb-back:not([hidden]), #rb-redo:not([hidden])) #rb-pages {
     min-width: 48px;
     padding: 0 2px;
+  }
+  #tray:has(#rb-back:not([hidden])) #rb-turn {
+    display: none;
   }
   #rb-back {
     padding: 0 10px 0 6px;
@@ -1954,6 +1957,16 @@ body[data-mode='reading'] #empty {
   }
   .cols {
     flex-direction: column;
+  }
+}
+/* (the narrowest phones: the tools stand a little closer) */
+@media (max-width: 380px) {
+  .tray-tools button {
+    width: 30px;
+  }
+  #tray:has(#rb-back:not([hidden]), #rb-redo:not([hidden])) .tray-tools button {
+    width: 28px;
+    min-width: 28px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -22,10 +22,15 @@ export class Pages {
   }
 
 
+  /** One of its first pages, which are often of another paper. */
+  early(n) {
+    return (this.meta.rtl ? this.d.pages + 1 - n : n) < Math.min(9, this.d.pages / 8);
+  }
+
   /** What a page says about its book, if that isn't known yet (samplePages, in the background, usually saw to it). */
   samplePage(canvas, n) {
     this.sampleScanTone(canvas, n);
-    if (this.meta.inner != null || !this.innerSamples || n < Math.min(9, this.d.pages / 8) || this.innerSamples.some(([p]) => p === n)) return;
+    if (this.meta.inner != null || !this.innerSamples || this.early(n) || this.innerSamples.some(([p]) => p === n)) return;
     try {
       this.innerSamples.push([n, innerMargin(canvas, onRight(this.d.from, n))]);
     } catch {
@@ -44,7 +49,7 @@ export class Pages {
    * scanner border) so the paper isn't tinted and toned twice. Stored with the book; white pages count too.
    */
   sampleScanTone(canvas, n) {
-    if ((this.meta.pageTone && this.meta.toneV >= TONE_V) || n < Math.min(9, this.d.pages / 8) || !this.scanSamples || this.scanSamples.length >= 3) return;
+    if ((this.meta.pageTone && this.meta.toneV >= TONE_V) || this.early(n) || !this.scanSamples || this.scanSamples.length >= 3) return;
     try {
       const t = marginTone(canvas);
       if (t) this.scanSamples.push(t);
@@ -86,7 +91,7 @@ export class Pages {
     // how high a page stands on the screen, in its pixels; an image made just that size would be blurred once more as it
     // is laid on the tilted page, so it is made finer
     const fit = this.readFit();
-    const onScreen = ((this.d.Hp * fit.scale) / (2 * Math.tan((app.camera.fov * Math.PI) / 360) * fit.dist)) * app.height * app.renderer.getPixelRatio();
+    const onScreen = ((this.d.Hp * fit.scale) / (2 * Math.tan((app.camera.fov * Math.PI) / 360) * fit.dist)) * this.vh * app.renderer.getPixelRatio();
     // (a page alone fills the screen: finer than this it needn't be, and the images are large)
     this.texH = Math.round(clamp(this.alone ? Math.max(onScreen * FINER, onScreen * this.alone * 1.25) : onScreen * FINER, 1600, max));
     this.texMax = max;
@@ -241,7 +246,7 @@ export class Pages {
     const { visit } = this;
     try {
       const blob = await store.getFile(this.meta.id);
-      const doc = await openPdf(await blob.arrayBuffer());
+      const doc = await openPdf(await blob.arrayBuffer(), this.meta.rev);
       if (this.visit !== visit) return doc.destroy();
       this.docs.push(doc);
       renderQueue.lanes = 2;

@@ -60,7 +60,7 @@ On Windows, use `Ctrl` for `⌘`.
 - **Keep a backup.** Books and notes live in your browser. Clearing the site's data deletes them, and nothing is synced between devices. "Backup" in the settings saves everything in one file.
 - **Scanned PDFs** that never went through text recognition are only pictures, so there is nothing to search.
 - **EPUBs with DRM** can't be opened. MOBI and AZW3 aren't supported.
-- I test mostly in Chromium on a Mac. Safari, Firefox and phones haven't been tested thoroughly.
+- I test mostly in Chromium on a Mac. Safari, Firefox and phones haven't been tested thoroughly. Please [open an issue](https://github.com/ailuckly/folio/issues) if something is wrong there.
 
 ## Run it yourself
 

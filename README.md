@@ -60,7 +60,7 @@ Windows 上把 `⌘` 换成 `Ctrl`。
 - **记得备份。** 书和笔记都存在浏览器里，清除网站数据就没了，也不会在设备之间同步。设置里的「备份」可以把全部内容存成一个文件。
 - **扫描版 PDF** 如果没做过文字识别，就只有图片，搜不到字。
 - **有 DRM 的 EPUB** 打不开，MOBI、AZW3 也不支持。
-- 我主要在 Mac 的 Chromium 内核浏览器上测试。Safari、Firefox 和手机没有系统测过。
+- 我主要在 Mac 的 Chromium 内核浏览器上测试。Safari、Firefox 和手机没有系统测过，遇到问题欢迎[提 issue](https://github.com/ailuckly/folio/issues)。
 
 ## 在自己电脑上运行
 

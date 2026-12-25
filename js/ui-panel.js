@@ -542,6 +542,8 @@ export class PanelUI {
 // ------------------------------------------------------------------ how it is done: each with a small drawing
 const draw = (d) => `<svg viewBox="0 0 74 52" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path opacity=".45" d="M37 46c-6-4-17-5-30-3V11c13-2 24-1 30 3 6-4 17-5 30-3v32c-13-2-24-1-30 3zM37 14v32"/>${d}</svg>`;
 const tip = (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="currentColor" stroke="none"/>`;
+const link = (url, name) => `<a href="${url}" target="_blank" rel="noopener">${name}</a>`;
+
 const HOW = tr`<section><div class="how">
   ${draw(`${tip(61, 29)}<path d="M53 29H33M38 24l-5 5 5 5"/>`)}<span>Swipe, tap a side, or take the page by a corner</span>
   ${draw(`${tip(37, 27)}<circle cx="37" cy="27" r="9.5"/>`)}<span>Tap the middle to show or hide the buttons</span>
@@ -568,4 +570,5 @@ const HOW = tr`<section><div class="how">
   ['L', 'Light and room'],
 ]
   .map(([k, w]) => `<kbd>${k}</kbd><span>${tr(w)}</span>`)
-  .join('')}</section>`;
+  .join('')}</section>
+<section class="quiet credit">${tr('Folio is made by {0}. This is {1} of it.', link('https://github.com/proclus381/folio', 'proclus381'), link('https://github.com/ailuckly/folio', tr('a modified version')))}</section>`;

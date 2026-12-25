@@ -390,4 +390,6 @@ export default {
   '{0} pages': '{0} 页',
   '{0} min': '{0} 分钟',
   '{0}: {1}, {2}': '{0}：{1}，{2}',
+  'Folio is made by {0}. This is {1} of it.': 'Folio 的原作者是 {0}，这里是{1}。',
+  'a modified version': '修改版',
 };

@@ -44,7 +44,7 @@ Folio 把你手头的文件变成书：从书架上抽出来，翻开，一页�
 
 ![四种样式：古腾堡、打字稿、宋刻本、磁青泥金](docs/styles.jpg)
 
-EPUB、TXT 和 Markdown 会排成一本真正的书，有扉页、目录、页眉和脚注。有 6 种常用样式和 14 种古籍样式，古籍样式会按书的语言出现。中文书可以排成宋刻本、磁青泥金或民国铅印，竖排，从右往左翻。
+EPUB、TXT 和 Markdown 会排成一本真正的书，有扉页、目录、页眉和脚注。有 6 种常用样式和 12 种古籍样式，古籍样式会按书的语言出现。剧本和诗歌会保留说话人、分行和行号。中文书可以排成宋刻本、磁青泥金或民国铅印，竖排，从右往左翻。
 
 ### 布置一间书房
 
@@ -71,6 +71,7 @@ EPUB、TXT 和 Markdown 会排成一本真正的书，有扉页、目录、页�
 | PDF | 按原样显示。扫描件做过文字识别才能搜索。 |
 | EPUB | 重新排成书。有 DRM 的打不开。 |
 | TXT、Markdown | 重新排成书。 |
+| XML（TEI） | 重新排成书。学术版本常用这种格式，比如 Perseus 数字图书馆的文本。 |
 
 <details>
 <summary><b>快捷键</b></summary>
@@ -135,7 +136,7 @@ js/
   ink.js              钢笔、铅笔、荧光笔；notes.js、markers.js
   library.js          导入导出；store.js、backup.js
   ui*.js              界面；lang.js 和 lang/ 负责翻译
-  type/               排版引擎：读 EPUB、TXT、Markdown，写出 PDF
+  type/               排版引擎：读 EPUB、TXT、Markdown 和 TEI，写出 PDF
 ```
 
 ### 部署

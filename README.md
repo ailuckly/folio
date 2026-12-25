@@ -44,7 +44,7 @@ Take a page by its corner and peel it as slowly as you like, or stop it in mid-a
 
 ![Four styles: Gutenberg, typescript, Song print and gold on indigo](docs/styles.jpg)
 
-EPUB, TXT and Markdown become a book with a title page, contents, running heads and footnotes. There are 6 everyday styles and 14 historical ones, offered according to the book's language. A Chinese text can be a Song woodblock print, gold on indigo paper or a 1930s Shanghai edition, in columns and read from the right.
+EPUB, TXT and Markdown become a book with a title page, contents, running heads and footnotes. There are 6 everyday styles and 12 historical ones, offered according to the book's language. Plays and poems keep their speakers, verse lines and line numbers. A Chinese text can be a Song woodblock print, gold on indigo paper or a 1930s Shanghai edition, in columns and read from the right.
 
 ### A room to read in
 
@@ -71,6 +71,7 @@ Read by a candle, an oil lamp, a banker's lamp, a fire, a sunny window or a rain
 | PDF | Shown as it is. Scans can be searched only if they went through text recognition. |
 | EPUB | Typeset as a book. Files with DRM can't be opened. |
 | TXT, Markdown | Typeset as a book. |
+| XML (TEI) | Typeset as a book. This is the format scholars keep their editions in, such as the Perseus library's. |
 
 <details>
 <summary><b>Keyboard shortcuts</b></summary>
@@ -135,7 +136,7 @@ js/
   ink.js              pen, pencil and highlighter; notes.js, markers.js
   library.js          import and export; store.js, backup.js
   ui*.js              the interface; lang.js and lang/ translate it
-  type/               the typesetter: reads EPUB, TXT and Markdown, writes a PDF
+  type/               the typesetter: reads EPUB, TXT, Markdown and TEI, writes a PDF
 ```
 
 ### Deployment

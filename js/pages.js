@@ -3,7 +3,7 @@
 // ahead are got ready while you read, and what is done is kept (pagestore.js). Mixed into Reader (reader.js).
 import { canvasTexture } from './textures.js';
 import { clamp } from './anim.js';
-import { canvasToBlob, innerMargin, innerOf, marginTone, openPdf, renderPageToCanvas, renderQueue, TONE_V, toneOf } from './pdfdoc.js';
+import { canvasToBlob, innerMargin, innerOf, marginTone, openBookPdf, renderPageToCanvas, renderQueue, TONE_V, toneOf } from './pdfdoc.js';
 import { firstInside, onRight } from './leaves.js';
 import * as pagestore from './pagestore.js';
 import * as store from './store.js';
@@ -22,15 +22,10 @@ export class Pages {
   }
 
 
-  /** One of its first pages, which are often of another paper. */
-  early(n) {
-    return (this.meta.rtl ? this.d.pages + 1 - n : n) < Math.min(9, this.d.pages / 8);
-  }
-
   /** What a page says about its book, if that isn't known yet (samplePages, in the background, usually saw to it). */
   samplePage(canvas, n) {
     this.sampleScanTone(canvas, n);
-    if (this.meta.inner != null || !this.innerSamples || this.early(n) || this.innerSamples.some(([p]) => p === n)) return;
+    if (this.meta.inner != null || !this.innerSamples || n < Math.min(9, this.d.pages / 8) || this.innerSamples.some(([p]) => p === n)) return;
     try {
       this.innerSamples.push([n, innerMargin(canvas, onRight(this.d.from, n))]);
     } catch {
@@ -49,7 +44,7 @@ export class Pages {
    * scanner border) so the paper isn't tinted and toned twice. Stored with the book; white pages count too.
    */
   sampleScanTone(canvas, n) {
-    if ((this.meta.pageTone && this.meta.toneV >= TONE_V) || this.early(n) || !this.scanSamples || this.scanSamples.length >= 3) return;
+    if ((this.meta.pageTone && this.meta.toneV >= TONE_V) || n < Math.min(9, this.d.pages / 8) || !this.scanSamples || this.scanSamples.length >= 3) return;
     try {
       const t = marginTone(canvas);
       if (t) this.scanSamples.push(t);
@@ -122,7 +117,9 @@ export class Pages {
     if (kept && !rec.tex && !rec.fetched) {
       rec.fetched = true;
       rec.pending = kept;
-      this.keptPage(n, kept).then((canvas) => {
+      // (one that can't be had back is drawn again)
+      const had = this.keptPage(n, kept).catch(() => null);
+      had.then((canvas) => {
         if (this.visit !== visit || this.pages.get(n) !== rec) return;
         rec.pending = 0;
         if (canvas && canvas.typed && press !== this.press) canvas = null;
@@ -138,8 +135,12 @@ export class Pages {
       .then((canvas) => {
         if (this.visit === visit) this.showPage(n, canvas, height);
       })
-      .catch(() => {
-        if (rec.pending === height) rec.pending = 0; // (a finer one may have been asked for since)
+      .catch((e) => {
+        if (rec.pending !== height) return; // (a finer one has been asked for since)
+        rec.pending = 0;
+        if (rec.tex || this.visit !== visit || (e && e.message === 'stale') || (rec.fails = (rec.fails || 0) + 1) > 4) return;
+        console.warn('page', n, e);
+        setTimeout(() => this.visit === visit && this.pages.get(n) === rec && !rec.tex && this.requestPage(n, 0, Math.round(height * (rec.fails > 1 ? 0.6 : 1))), 400 * rec.fails);
       });
   }
 
@@ -245,7 +246,7 @@ export class Pages {
     const { visit } = this;
     try {
       const blob = await store.getFile(this.meta.id);
-      const doc = await openPdf(await blob.arrayBuffer(), this.meta.rev);
+      const doc = await openBookPdf(await blob.arrayBuffer(), this.meta);
       if (this.visit !== visit) return doc.destroy();
       this.docs.push(doc);
       renderQueue.lanes = 2;

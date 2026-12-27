@@ -6,15 +6,14 @@ import { LV, NR } from './airleaf.js';
 import { clamp } from './anim.js';
 import { NARC, STATIONS } from './block.js';
 import { TOOL_KIND, inkSettings, makeStroke } from './ink.js';
-import { firstInside } from './leaves.js';
-import { pdfNames, plain, printedNumbers, BookText, Numbers, boxes, letterAt, wordAt } from './text.js';
+import { firstInside, realPage } from './leaves.js';
+import { NUMS, pdfNames, plain, printedNumbers, BookText, Numbers, boxes, letterAt, wordAt } from './text.js';
 import * as store from './store.js';
 
 const HOLD = 420; // ms: held this long on a word, a finger picks it up
 const STILL = 9; // px it may wander meanwhile
 const GRIP = 34; // px round an end of what is picked up, where it can be taken hold of
 const NIB = 0.951; // how high a chisel tip stands, held as it is (ink.js: NIB_ANGLE)
-const NUMS = 1; // the way page numbers are read (text.printedNumbers): a book done by another is done again
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -117,13 +116,16 @@ export class Words {
   /** What the pages are called: the PDF may say it, or the numbers printed on them do. */
   async readNumbers() {
     const { visit, meta, text } = this;
-    const labels = await pdfNames(this.doc);
+    const labels = await pdfNames(this.doc.real || this.doc);
     if (this.visit !== visit) return;
-    const runs = labels ? null : printedNumbers(meta.rev ? [...text.pages].reverse() : text.pages);
+    // (in the order the PDF has them)
+    const all = meta.turned ? Array.from({ length: meta.turned }, (_, i) => text.pages[realPage(meta, i + 1) - 1] || '') : text.pages;
+    const runs = labels ? null : printedNumbers(all);
     meta.nums = { v: NUMS, ...(labels ? { labels } : runs && runs.length ? { runs } : {}) };
     store.putBook(meta).catch(() => {});
     this.syncFlags();
     this.updateBar();
+    this.app.ui.onNumbers();
   }
 
   /** What the page is called: the number printed on it, where that is known. */

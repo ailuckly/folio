@@ -2,7 +2,8 @@
 // be opened without Folio, too), the texts and EPUBs books were made from here, and library.json with everything Folio knows about them: titles, covers, shelves, where
 // you were, bookmarks, all you marked and wrote, and the settings. Bringing one back never takes anything away.
 import { loadShelves, saveShelves } from './arrange.js';
-import { fromOf, relay, turnOver } from './leaves.js';
+import { fromOf, relay } from './leaves.js';
+import { turnAround } from './turned.js';
 import { openPdf } from './pdfdoc.js';
 import * as store from './store.js';
 import { carry, setAlike } from './textbook.js';
@@ -28,12 +29,14 @@ export async function makeBackup(metas, step = () => {}) {
     const cover = await store.getCover(m.id);
     files.push({ name: `PDFs/${name}.pdf`, blob: pdf, title: m.title });
     if (cover) files.push({ name: `covers/${m.id}.jpg`, blob: cover, title: m.title });
+    const own = await store.getOwnCover(m.id);
+    if (own) files.push({ name: `covers/${m.id}.own.jpg`, blob: own, title: m.title });
     const book = { ...m, file: `PDFs/${name}.pdf` };
     if (kept.src) {
       // (what it was made from, and where each line of it stands: to be set again in another way)
       const ext = (kept.srcName.match(/\.\w+$/) || ['.txt'])[0].toLowerCase();
       book.made = { src: `Texts/${name}${ext}`, srcName: kept.srcName, map: `texts/${m.id}.json` };
-      files.push({ name: book.made.src, blob: kept.src, title: m.title }, { name: book.made.map, blob: new Blob([JSON.stringify(kept.map)], { type: 'application/json' }), title: m.title });
+      files.push({ name: book.made.src, blob: kept.src, title: m.title }, { name: book.made.map, blob: new Blob([writeMap(kept.map)], { type: 'application/json' }), title: m.title });
     }
     books.push(book);
     const its = await store.getMarks(m.id);
@@ -109,6 +112,8 @@ export async function restoreBackup({ parts, lib }, metas, step = () => {}) {
     const cover = parts.get(`covers/${was.id}.jpg`);
     // (copies: slices of the chosen file would be gone with it)
     await store.addBook(meta, new Blob([await pdf.arrayBuffer()], { type: 'application/pdf' }), cover && new Blob([await cover.arrayBuffer()], { type: 'image/jpeg' }), await madeOf(made, parts));
+    const own = parts.get(`covers/${was.id}.own.jpg`);
+    if (own) await store.putOwnCover(meta.id, new Blob([await own.arrayBuffer()], { type: 'image/jpeg' }));
     for (const [page, strokes] of marks) await store.putMarks(meta.id, page, strokes);
     if (meta.fingerprint) here.set(meta.fingerprint, meta);
     res.added.push(meta);
@@ -121,10 +126,19 @@ export async function restoreBackup({ parts, lib }, metas, step = () => {}) {
   return res;
 }
 
+// Where the lines stand (textbook.js: Places) is kept in typed arrays, which JSON would write as objects without a length;
+// backups made that way are read all the same.
+const writeMap = (map) => JSON.stringify(map, (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v));
+function readMap(json) {
+  const map = JSON.parse(json);
+  const floats = (v) => Float32Array.from(Object.values(v));
+  return { ...map, places: floats(map.places), lines: map.lines.map(floats) };
+}
+
 async function madeOf(made, parts) {
   const src = made && parts.get(made.src);
   const map = made && parts.get(made.map);
-  return src && map ? { src: new Blob([await src.arrayBuffer()]), srcName: made.srcName, map: JSON.parse(await map.text()) } : null;
+  return src && map ? { src: new Blob([await src.arrayBuffer()]), srcName: made.srcName, map: readMap(await map.text()) } : null;
 }
 
 async function join(mine, was, marks, theirs) {
@@ -134,19 +148,15 @@ async function join(mine, was, marks, theirs) {
     if (!own || !own.map || !theirs.pdf || !theirs.map) return false;
     const doc = await openPdf(await own.blob.arrayBuffer());
     try {
-      const gone = await carry({ meta: was, marks, blob: theirs.pdf, map: JSON.parse(await theirs.map.text()) }, { doc, map: own.map, rtl: !!mine.rtl, pages: mine.pages });
+      const gone = await carry({ meta: was, marks, blob: theirs.pdf, map: readMap(await theirs.map.text()) }, { doc, map: own.map, rtl: !!mine.rtl, pages: mine.pages });
       marks = gone.marks || new Map();
       was = { ...was, spread: gone.spread ?? mine.spread, bookmarks: gone.bookmarks, flagNames: gone.flagNames };
     } finally {
       doc.destroy();
     }
   } else {
-    // (its places counted as they are here, and from the same end)
-    if (!was.rev !== !mine.rev) {
-      const now = turnOver(was);
-      marks = new Map([...marks].map(([n, strokes]) => [now(n), strokes]));
-    }
-    relay(was, fromOf(mine));
+    if (!!was.turned !== !!mine.turned) marks = turnAround(was, marks); // (there it was read from the other end)
+    relay(was, fromOf(mine)); // (its places counted as they are here)
   }
   const flags = new Set([...(mine.bookmarks || []), ...(was.bookmarks || [])]);
   mine.bookmarks = [...flags].sort((a, b) => a - b);

@@ -5,6 +5,8 @@ import { tr } from './lang.js';
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+export const books = (n) => tr(n === 1 ? '{0} book' : '{0} books', n);
+
 /** A slider's track fills up to its value. */
 export const fill = (r) => r.style.setProperty('--v', ((r.value - r.min) / (r.max - r.min || 1)).toFixed(4));
 

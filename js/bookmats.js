@@ -71,9 +71,11 @@ export const lightUniforms = {
   beamM: { value: new THREE.Matrix4() },
   beamOn: { value: 0 },
   dusk: { value: 0 }, // 1: dark pages with light print
+  nightK: { value: 1 }, // … how bright that print is: more in weak light, or it would be hard to read (lighting.js)
   tE: { value: null }, // the pages' own light: the room (rgb) and flame 0
   tK: { value: null }, // the window (rgb) and flame 1
   tV: { value: null }, // where it mostly comes from
+  turnV: { value: new THREE.Vector2(1, 0) }, // … turned with a book that opens to the right (reader.turnLight): cos, sin
   keyDir: { value: new THREE.Vector3(-0.6, 0.42, 0.72).normalize() },
   keyE: { value: new THREE.Vector3(0.7, 0.7, 0.7) }, // what the window gives a sheet facing it, by day
   keyTone: { value: new THREE.Vector3(1, 1, 1) }, // the window's colour, green 1
@@ -303,11 +305,13 @@ uniform float glossMottle;
 uniform float laidK;
 uniform float side;
 uniform vec3 leafTint;
+uniform float nightK;
 uniform float dusk;
 uniform float chart;
 uniform sampler2D tE;
 uniform sampler2D tK;
 uniform sampler2D tV;
+uniform vec2 turnV;
 uniform vec3 domeK;
 uniform vec3 keyK;
 uniform vec3 flame0;
@@ -344,6 +348,7 @@ vec3 restLight(float sd, out vec3 V, out float open) {
   vec3 s = leafShade(vP);
 #endif
   V = texture2D(tV, at).xyz;
+  V = vec3(V.x * turnV.x + V.z * turnV.y, V.y, V.z * turnV.x - V.x * turnV.y);
   open = min(d.a, 0.4 + 0.6 * s.x);
   return e.rgb * domeK * d.a + d.rgb + k.rgb * keyK * (s.x * nearer(vP)) + bothLamps((e.a * s.y + off.x) * flame0, (k.a * s.z * beamAt(vP) + off.y) * flame1);
 }
@@ -469,7 +474,7 @@ vec3 turned(vec3 c) {
   float up = pow(clamp((0.87 - l) / 0.8, 0.0, 1.0), 1.2);
   vec3 hue = c - l;
   hue *= 0.75 * smoothstep(0.05, 0.22, max(max(abs(hue.r), abs(hue.g)), abs(hue.b))); // (a colour, not a tone of the paper)
-  return vec3(0.0235, 0.0225, 0.021) + max(vec3(0.0), hue + up * vec3(0.63, 0.605, 0.55));
+  return vec3(0.0235, 0.0225, 0.021) + nightK * max(vec3(0.0), hue + up * vec3(0.63, 0.605, 0.55));
 }
 // The paper round uv, between the lines: a scan's is stained, yellowed and dark toward the spine, and none of that is print.
 // solid: how much this is a dark strip along the page's edge, as a scanner leaves it: that is no print either.

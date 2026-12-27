@@ -5,7 +5,7 @@
 //            shelf?, shelfName? (one of your shelves), order? (your own order) }
 //   files  { id, blob, src?, srcName?, map? } — the PDF; for a book made here (textbook.js) also the text or EPUB it was made
 //            from, and where each line of it went
-//   covers { id, blob }                 — JPEG of page 1, rendered once at import
+//   covers { id, blob }                 — JPEG of page 1, rendered once at import; under "<id>|own" a picture you chose yourself
 //   marks  { key:"<id>|<page>", bookId, page, strokes[] }
 
 import { drop } from './pagestore.js';
@@ -69,9 +69,12 @@ export async function persist() {
   return false;
 }
 
-export function listBooks() {
-  return tx(['books'], 'readonly', (t) => reqP(t.objectStore('books').getAll()));
-}
+const allBooks = () => tx(['books'], 'readonly', (t) => reqP(t.objectStore('books').getAll()));
+
+export const listBooks = () => allBooks().then((all) => all.filter((m) => !m.gone));
+
+/** Books that were removed (meta.gone: when), and are kept for as long as that can be taken back. */
+export const goneBooks = () => allBooks().then((all) => all.filter((m) => m.gone));
 
 // (`commit`: written even if the app is closed the next moment)
 const commit = (t) => t.commit && t.commit();
@@ -128,8 +131,31 @@ export async function resetBook(book, fileBlob, made, marks = null, coverBlob = 
   });
 }
 
+/** The same PDF, read from its other end: its places, and its marks for the pages as they are called now. */
+export async function turnBook(book, marks) {
+  drop(book.id);
+  dropText(book.id);
+  const keys = await tx(['marks'], 'readonly', (t) => reqP(t.objectStore('marks').index('bookId').getAllKeys(IDBKeyRange.only(book.id))));
+  return tx(['books', 'marks'], 'readwrite', (t) => {
+    t.objectStore('books').put(book);
+    const m = t.objectStore('marks');
+    for (const k of keys) m.delete(k);
+    for (const [page, strokes] of marks) if (strokes.length) m.put({ key: `${book.id}|${page}`, bookId: book.id, page, strokes });
+    commit(t);
+  });
+}
+
 export function getCover(id) {
   return tx(['covers'], 'readonly', (t) => reqP(t.objectStore('covers').get(id))).then((r) => r && r.blob);
+}
+
+/** The picture you put on a book yourself. */
+export const getOwnCover = (id) => getCover(`${id}|own`);
+export function putOwnCover(id, blob) {
+  return tx(['covers'], 'readwrite', (t) => {
+    t.objectStore('covers').put({ id: `${id}|own`, blob });
+    commit(t);
+  });
 }
 
 export async function deleteBook(id) {
@@ -142,6 +168,7 @@ export async function deleteBook(id) {
     t.objectStore('books').delete(id);
     t.objectStore('files').delete(id);
     t.objectStore('covers').delete(id);
+    t.objectStore('covers').delete(`${id}|own`);
     const m = t.objectStore('marks');
     for (const k of keys) m.delete(k);
   });

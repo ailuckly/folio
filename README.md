@@ -10,6 +10,7 @@
 [![Three.js r170](https://img.shields.io/badge/three.js-r170-22324f)](https://threejs.org)
 [![No build step](https://img.shields.io/badge/build-none-c0792a)](#development)
 [![Works offline](https://img.shields.io/badge/works-offline-571f30)](#your-books-stay-with-you)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-4a4a55)](LICENSE)
 [![Pull requests welcome](https://img.shields.io/badge/PRs-welcome-5f6b3a)](#contributing)
 
 [Try it](https://ailuckly.github.io/folio/) · [Features](#features) · [Getting started](#getting-started) · [Development](#development) · [Contributing](#contributing) · [简体中文](README.zh-CN.md)
@@ -18,7 +19,7 @@
 
 ![A shelf of clothbound books on an oak plank, one of them facing you](docs/shelf.jpg)
 
-Folio turns the files you already have into books you can take off a shelf, open and leaf through. It runs entirely in the browser. There is no account, nothing to install, and your books never leave your device.
+Folio turns the files you already have into books you can take off a shelf, open and leaf through. It runs entirely in the browser. There is no account and nothing to install, and your books stay on your device.
 
 > [!NOTE]
 > This is a modified version of [proclus381/folio](https://github.com/proclus381/folio), which created the shelf, the page turn, the light and the typesetter. See [what this version adds](#what-this-version-adds).
@@ -44,20 +45,25 @@ Take a page by its corner and peel it as slowly as you like, or stop it in mid-a
 
 ![Four styles: Gutenberg, typescript, Song print and gold on indigo](docs/styles.jpg)
 
-EPUB, TXT and Markdown become a book with a title page, contents, running heads and footnotes. There are 6 everyday styles and 12 historical ones, offered according to the book's language. Plays and poems keep their speakers, verse lines and line numbers. A Chinese text can be a Song woodblock print, gold on indigo paper or a 1930s Shanghai edition, in columns and read from the right.
+EPUB, TXT and Markdown become a book with a title page, contents, running heads and footnotes. There are 7 everyday styles and 12 historical ones, offered according to the book's language and age. Plays and poems keep their speakers, verse lines and line numbers. A Chinese text can be a Song woodblock print, gold on indigo paper or a 1930s Shanghai edition, in columns and read from the right.
+
+### A catalogue of free books
+
+Search Project Gutenberg, the Internet Archive, Standard Ebooks, Wikisource, Perseus and three more libraries from **＋ → Catalogue**. The book you choose goes straight onto the shelf.
 
 ### A room to read in
 
 ![A page turning by the light of an oil lamp](docs/night.jpg)
 
-Read by a candle, an oil lamp, a banker's lamp, a fire, a sunny window or a rainy one. Change the wall and the shelf, and each book's cloth or leather, colour and paper.
+Read by a candle, an oil lamp, a banker's lamp, a fire, a sunny window or a rainy one. Change the wall and the shelf, and each book's cloth or leather, colour and paper, or give it a cover picture of your own.
 
 ### And the rest
 
 - **Search** your titles, or the words inside a book
-- **Right-to-left books** in Arabic and Hebrew open and turn the right way
+- **Right-to-left books** open and turn the right way: Arabic, Hebrew, and Chinese or Japanese set in columns
 - **Turn the whole book round** for maps and tables printed sideways
 - **Arrange the shelf** by author, letter, reading status or shelves of your own
+- **Undo** when you have removed a book by mistake
 - **English and Chinese** interface
 
 ## Getting started
@@ -100,7 +106,7 @@ On Windows and Linux, use `Ctrl` for `⌘`.
 
 ## Your books stay with you
 
-Books, notes and reading positions are kept in your browser's own storage (IndexedDB). The app sends nothing to a server and works offline after the first visit.
+Books, notes and reading positions are kept in your browser's own storage (IndexedDB). None of it is uploaded, and the app works offline after the first visit. It goes online only for the catalogue: your search words and downloads then go to the libraries you search.
 
 That also means nobody else has a copy. Clearing the site's data deletes your library, and nothing is synced between devices. **Settings → Backup** saves everything in one ZIP file, which you can restore on another device.
 
@@ -135,8 +141,10 @@ js/
   lights.js           the lights; lightfield.js works out how they fall on a page
   ink.js              pen, pencil and highlighter; notes.js, markers.js
   library.js          import and export; store.js, backup.js
+  catalogue.js        the free libraries; wikisource.js
   ui*.js              the interface; lang.js and lang/ translate it
   type/               the typesetter: reads EPUB, TXT, Markdown and TEI, writes a PDF
+desktop/              the original project's desktop app (not built here)
 ```
 
 ### Deployment
@@ -155,21 +163,20 @@ Bug reports, ideas and pull requests are welcome.
 
 ## What this version adds
 
-**New:** a Chinese interface, sticky notes, named and coloured bookmarks, full-screen reading, turning the book round, and Arabic and Hebrew books read from right to left.
+**New:** a Chinese interface, sticky notes, a list of bookmarks with colours, full-screen reading, and turning the book round.
 
 **Fixed:**
 
 - Searching, selecting and copying Chinese and Japanese
-- Exporting PDFs that are encrypted but need no password
-- Keeping marks on their words after a backup is restored
 - Arabic, Hebrew, Hindi and Thai lettering on spines and covers
-- Word order, numbers and search in typeset Arabic and Hebrew
+- Dates, decimals and English paragraphs in typeset Arabic and Hebrew
+- Recognising scans and PDFs in columns that are read from right to left
 - Pages turning black with some graphics drivers
 
-Most of this has also been [offered to the original project](https://github.com/proclus381/folio/pulls?q=is%3Apr+author%3Aailuckly).
+Most of this has also been [offered to the original project](https://github.com/proclus381/folio/pulls?q=is%3Apr+author%3Aailuckly). Two earlier fixes, for exporting encrypted PDFs and for marks after a restored backup, are already part of it. New versions of the original are merged here; the last one is from December 27, 2026.
 
 ## Credits and licence
 
-Folio was created by [proclus381](https://github.com/proclus381/folio). The original project has no open-source licence yet ([discussion](https://github.com/proclus381/folio/issues/5)), and the copyright in its code remains with its author.
+Folio was created by [proclus381](https://github.com/proclus381/folio) and is free software under the [GNU General Public License, version 3](LICENSE). This version has been modified by [ailuckly](https://github.com/ailuckly) since December 2026 and is under the same licence.
 
-Third-party libraries and typefaces keep their own licences: see `vendor/`, `fonts/` and [`assets/type/LICENSES.txt`](assets/type/LICENSES.txt).
+Third-party libraries, typefaces and catalogue data keep their own licences, listed in [COPYRIGHT](COPYRIGHT).

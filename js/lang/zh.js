@@ -21,6 +21,7 @@ export default {
   'The next one': '下一处',
   'End the search': '结束搜索',
   'Add a folder': '添加文件夹',
+  Catalogue: '免费书库',
   'Pages and tools': '翻页与工具',
   'Previous page': '上一页',
   'Next page': '下一页',
@@ -126,6 +127,10 @@ export default {
   'Remove it, with its marks': '移除，标注一并删除',
   "The PDF's first page": 'PDF 首页',
   Stamped: '烫印封面',
+  'A picture of your own': '自己的图片',
+  'Can’t read {0}': '无法读取 {0}',
+  'Right to left': '从右往左翻',
+  'The book is read from right to left': '这本书从右往左读',
   Lettering: '印字',
   Label: '贴签',
   Compartments: '分格',
@@ -230,6 +235,20 @@ export default {
   'Remove the bookmark': '移除书签',
   'Put it back': '放回去',
 
+  // the catalogue
+  Library: '书库',
+  'Search free libraries': '搜索免费书库',
+  'Ancient Greek': '古希腊语',
+  Greek: '希腊语',
+  'tr. {0}': '{0} 译',
+  'Fetch it': '下载',
+  'Fetching it': '正在下载',
+  'On the shelf': '已在书架上',
+  'No connection': '连不上网络',
+  'Nothing found': '没有找到',
+  'Not to be had: {0}': '找不到可下载的文件：{0}',
+  'cannot be read': '无法读取',
+
   // the tools
   Pen: '钢笔',
   Pencil: '铅笔',
@@ -306,7 +325,8 @@ export default {
   Essay: '随笔',
   Modern: '现代',
   Classic: '经典',
-  Study: '学术',
+  Critical: '校勘本',
+  'Fine press': '私人印坊',
   'Papyrus roll': '莎草卷',
   'English scribe': '英国抄本',
   Gutenberg: '古腾堡',
@@ -344,6 +364,8 @@ export default {
   'It could not be set like this': '无法这样排版',
 
   // messages
+  'Removed: {0}': '已移除：{0}',
+  'Bring back': '恢复',
   Copied: '已复制',
   'Could not copy': '复制失败',
   'The end': '已到最后',
@@ -388,7 +410,6 @@ export default {
   '{0}: {1}, {2}': '{0}：{1}，{2}',
   'Folio is made by {0}. This is {1} of it.': 'Folio 的原作者是 {0}，这里是{1}。',
   'a modified version': '修改版',
-  'Read from right to left': '从右往左翻',
   'Turn the book round': '转动书本',
   'Turn the book round; with ⇧, the other way': '转动书本；加 ⇧ 反向转',
 };

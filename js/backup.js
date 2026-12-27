@@ -3,6 +3,7 @@
 // you were, bookmarks, all you marked and wrote, and the settings. Bringing one back never takes anything away.
 import { loadShelves, saveShelves } from './arrange.js';
 import { fromOf, relay } from './leaves.js';
+import { turnAround } from './turned.js';
 import { openPdf } from './pdfdoc.js';
 import * as store from './store.js';
 import { carry, setAlike } from './textbook.js';
@@ -28,6 +29,8 @@ export async function makeBackup(metas, step = () => {}) {
     const cover = await store.getCover(m.id);
     files.push({ name: `PDFs/${name}.pdf`, blob: pdf, title: m.title });
     if (cover) files.push({ name: `covers/${m.id}.jpg`, blob: cover, title: m.title });
+    const own = await store.getOwnCover(m.id);
+    if (own) files.push({ name: `covers/${m.id}.own.jpg`, blob: own, title: m.title });
     const book = { ...m, file: `PDFs/${name}.pdf` };
     if (kept.src) {
       // (what it was made from, and where each line of it stands: to be set again in another way)
@@ -109,6 +112,8 @@ export async function restoreBackup({ parts, lib }, metas, step = () => {}) {
     const cover = parts.get(`covers/${was.id}.jpg`);
     // (copies: slices of the chosen file would be gone with it)
     await store.addBook(meta, new Blob([await pdf.arrayBuffer()], { type: 'application/pdf' }), cover && new Blob([await cover.arrayBuffer()], { type: 'image/jpeg' }), await madeOf(made, parts));
+    const own = parts.get(`covers/${was.id}.own.jpg`);
+    if (own) await store.putOwnCover(meta.id, new Blob([await own.arrayBuffer()], { type: 'image/jpeg' }));
     for (const [page, strokes] of marks) await store.putMarks(meta.id, page, strokes);
     if (meta.fingerprint) here.set(meta.fingerprint, meta);
     res.added.push(meta);
@@ -149,7 +154,10 @@ async function join(mine, was, marks, theirs) {
     } finally {
       doc.destroy();
     }
-  } else relay(was, fromOf(mine)); // (its places counted as they are here)
+  } else {
+    if (!!was.turned !== !!mine.turned) marks = turnAround(was, marks); // (there it was read from the other end)
+    relay(was, fromOf(mine)); // (its places counted as they are here)
+  }
   const flags = new Set([...(mine.bookmarks || []), ...(was.bookmarks || [])]);
   mine.bookmarks = [...flags].sort((a, b) => a - b);
   const names = { ...(was.flagNames || {}), ...(mine.flagNames || {}) };

@@ -15,7 +15,7 @@ import { PLANK_STYLES } from './shelfdeco.js';
 import { SPINES } from './stamping.js';
 import { CLOTH_NAMES } from './textures.js';
 import { pageOf } from './leaves.js';
-import { $, books, esc, fill, typing } from './ui-common.js';
+import { $, esc, fill, typing } from './ui-common.js';
 import { RoomUI } from './ui-room.js';
 import { ShelfUI } from './ui-shelf.js';
 import { InkUI } from './ui-ink.js';
@@ -66,9 +66,14 @@ export class UI {
     on('rb-next', () => r().next());
     on('rb-bookmark', () => r().toggleBookmark());
     on('rb-back', () => r().returnToFinger());
+    // no tool: to turn and move the pages
+    on('rb-hand', () => {
+      if (r().tool) r().setTool(r().tool);
+      this.pokeChrome();
+    });
     on('rb-undo', () => r().undo());
     on('rb-redo', () => r().undo(true));
-    on('rb-turn', () => r().turnRound(1));
+    on('rb-turn', () => r().rollBook(1));
     on('rb-mag', () => this.app.toggleMagnifier());
     on('rb-pages', () => this.toggleGoto());
     on('bar-name', () => {
@@ -250,6 +255,7 @@ export class UI {
     this.closePopovers();
     $('tray').hidden = !on;
     this.syncName();
+    this.lasting = on; // (a book just opened: the bars wait for the first page you turn)
     this.pokeChrome();
   }
 
@@ -266,12 +272,13 @@ export class UI {
   pokeChrome(ms = 3200) {
     this.setChrome(true);
     clearTimeout(this.chromeT);
-    if (this.reading) this.chromeT = setTimeout(() => this.restChrome(), ms);
+    if (this.reading && !this.lasting) this.chromeT = setTimeout(() => this.restChrome(), ms);
   }
 
   /** Let the bars fade now, unless something holds them. */
   restChrome() {
     clearTimeout(this.chromeT);
+    this.lasting = false;
     if (!this.reading) return this.setChrome(true);
     if (this.chromeHeld()) this.chromeT = setTimeout(() => this.restChrome(), 1200);
     else this.setChrome(false);
@@ -281,6 +288,7 @@ export class UI {
     if (this.chromeHidden) this.pokeChrome();
     else if (!this.chromeHeld()) {
       clearTimeout(this.chromeT);
+      this.lasting = false;
       this.setChrome(false);
     }
   }
@@ -294,6 +302,7 @@ export class UI {
   writing() {
     this.closePopovers();
     clearTimeout(this.chromeT);
+    this.lasting = false;
     this.setChrome(false);
   }
 
@@ -308,8 +317,6 @@ export class UI {
     $('rb-prev').disabled = !s.canPrev;
     $('rb-next').disabled = !s.canNext;
     $('rb-undo').disabled = !s.undo;
-    // (they come as a pair: were one alone, undoing would shift the other under your finger)
-    $('rb-redo').hidden = !s.undo && !s.redo;
     $('rb-redo').disabled = !s.redo;
     // (as wide as it gets in this book: the tools beside it stay where they are)
     const { meta } = this.app.reader;
@@ -336,6 +343,7 @@ export class UI {
     if (!this.pop('goto', force)) return;
     this.syncGoto();
     this.placePop();
+    if (!this.app.isTouch) $('goto-num').focus({ preventScroll: true }); // (on a tablet its keyboard would cover half the page)
   }
 
   syncGoto() {
@@ -422,12 +430,12 @@ export class UI {
     });
   }
 
-  /** Books were removed: a moment to take that back. */
-  removed(metas, undo) {
+  /** Something large was done (`sign` shows what, `name` says it): a moment to take it back. */
+  undoable(sign, name, undo) {
     const t = $('toast');
-    this.toast('', this.app.binMs || 9000);
+    this.toast('', 9000);
     const said = t.firstElementChild;
-    said.innerHTML = tr`<span class="bin" role="img" aria-label="Removed: ${esc(metas.length === 1 ? metas[0].title : books(metas.length))}">${ICON.trash}${metas.length > 1 ? `<b>${metas.length}</b>` : ''}</span>`;
+    said.innerHTML = `<span class="bin" role="img" aria-label="${esc(name)}">${sign}</span>`;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn';
@@ -444,7 +452,7 @@ export class UI {
     };
     b.addEventListener('click', () => this.taken && this.taken(true));
     clearTimeout(this.toastT);
-    this.toastT = setTimeout(() => this.hideToast(), this.app.binMs || 9000);
+    this.toastT = setTimeout(() => this.hideToast(), 9000);
   }
 
   nudge(which) {

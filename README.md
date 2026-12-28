@@ -34,7 +34,7 @@ Take a page by its corner and peel it as slowly as you like, or stop it in mid-a
 ![Highlighted lines and an open sticky note](docs/read.jpg)
 
 - Pen, pencil, highlighters and an eraser, with pressure if your pen has it
-- Notes from the keyboard: with the pen in hand, tap the paper and type, and it is written in handwriting
+- Notes from the keyboard: with the pen in hand, tap the paper and type, and it is written in handwriting. Drag the words to move them
 - Highlighters that keep to the lines of text; tap a highlight to change its colour, copy it or remove it
 - Sticky notes, and bookmarks with names and colours
 - Export to PDF with your marks in it

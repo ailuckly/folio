@@ -11,7 +11,7 @@ import * as store from './store.js';
 import { CLOTHS, CLOTH_NAMES } from './textures.js';
 import { flagsOf } from './markers.js';
 import { Numbers, fold } from './text.js';
-import { $, books, choose, esc, field, fill, slider, typing } from './ui-common.js';
+import { $, books, choose, esc, field, fill, slider, typing, clearing } from './ui-common.js';
 import { SKIN_TILES, coverPic, spinePic, spineSize, tile } from './ui-pictures.js';
 
 const bytes = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n > 1e6 ? `${(n / 1e6).toFixed(n > 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round((n || 0) / 1e3))} KB`);
@@ -32,14 +32,14 @@ function ask(body, act, go) {
   };
   bin.addEventListener('click', () => open(true));
   no.addEventListener('click', () => open(false));
-  yes.addEventListener('click', go);
+  yes.addEventListener('click', () => go(open));
 }
 
 export class PanelUI {
   initPanel() {
     const toggle = (id, mode, open) => $(id).addEventListener('click', () => (this.panelMode === mode ? this.closePanel() : open()));
     $('now-btn').addEventListener('click', () => {
-      if (this.panelMode === 'index' || this.panelMode === 'book') this.closePanel();
+      if (['index', 'bin', 'book'].includes(this.panelMode)) this.closePanel();
       else if (this.reading) this.openBook();
       else this.openIndex();
     });
@@ -57,7 +57,7 @@ export class PanelUI {
     const inside = this.app.tabbing;
     this.closePopovers();
     this.panelMode = mode;
-    this.panel.dataset.side = mode === 'index' || mode === 'book' ? 'left' : 'right';
+    this.panel.dataset.side = mode === 'index' || mode === 'book' || mode === 'bin' ? 'left' : 'right';
     this.panel.setAttribute('aria-label', name || tr('About this book'));
     this.panel.toggleAttribute('data-bare', !name && !tools);
     $('panel-name').hidden = tools.includes('class="find"');
@@ -68,7 +68,7 @@ export class PanelUI {
     this.panelBody.scrollTop = 0;
     this.panel.removeAttribute('data-scrolled');
     if (inside) this.panel.focus({ preventScroll: true });
-    for (const [id, m] of [['now-btn', 'index'], ['now-btn', 'book'], ['details-btn', 'details'], ['type-btn', 'type'], ['settings-btn', 'settings']]) if (id !== 'now-btn' || m === mode || m === 'index') $(id).setAttribute('aria-pressed', String(m === mode));
+    for (const [id, m] of [['now-btn', 'index'], ['now-btn', 'bin'], ['now-btn', 'book'], ['details-btn', 'details'], ['type-btn', 'type'], ['settings-btn', 'settings']]) if (id !== 'now-btn' || m === mode || m === 'index') $(id).setAttribute('aria-pressed', String(m === mode));
     return this.panelBody;
   }
 
@@ -102,16 +102,26 @@ export class PanelUI {
            const p = read(m);
            return `<li><button type="button" data-id="${esc(m.id)}" class="${cur && cur.id === m.id ? 'here' : ''}"><span class="tick" aria-hidden="true">${ICON.check}</span><span class="sp" aria-hidden="true"><i class="cloth" data-kind="${bindingKind(m.look)}" style="--w:${s.w};--h:${s.h};--c:${m.look.cloth}"></i></span><span class="w"><b>${esc(m.title)}</b>${m.author ? `<small>${esc(m.author)}</small>` : ''}</span>${p ? tr`<span class="ring" style="--p:${p}" role="img" aria-label="${p} percent read"></span>` : ''}</button></li>`;
          })
-         .join('')}</ul>`,
+         .join('')}</ul>
+       <div id="to-bin" class="to-bin" hidden><button type="button" class="btn" data-act="bin" aria-label="Removed books" title="Removed books">${ICON.trash}<b></b></button></div>`,
       tr`${field('f-books', 'Search your books')}<button type="button" class="ib" data-act="delete" aria-label="Delete the ticked books" title="Delete the ticked books" hidden>${ICON.trash}<b class="count"></b></button>
+       <label class="ib onto" data-act="onto" title="Onto a shelf" hidden>${ICON.shelf}<select id="f-onto" aria-label="Put the ticked books on a shelf"></select></label>
        <button type="button" class="ib" data-act="all" aria-label="Tick all" title="Tick all" hidden>${ICON.all}</button>
        <button type="button" class="ib" data-act="select" aria-label="Tick several" title="Tick several" aria-pressed="false">${ICON.select}</button>`,
     );
     const list = body.querySelector('.rows');
     const here = list.querySelector('.here');
     if (here) here.scrollIntoView({ block: 'center' });
+    store.goneBooks().then((gone) => {
+      const row = body.querySelector('#to-bin');
+      if (!row || !gone.length) return;
+      row.hidden = false;
+      row.querySelector('b').textContent = gone.length;
+      row.firstElementChild.addEventListener('click', () => this.openBin());
+    });
     const find = $('f-books');
     if (find) {
+      clearing(find);
       find.addEventListener('input', () => {
         const words = fold(find.value).f.split(' ').filter(Boolean);
         const its = new Map(metas.map((m) => [m.id, fold(`${m.title} ${m.author || ''}`).f]));
@@ -137,7 +147,8 @@ export class PanelUI {
       act('all').hidden = !on();
       if (find) find.parentElement.hidden = on();
       $('panel-name').hidden = !!find && !on();
-      act('delete').hidden = !on() || !picked.size;
+      $('panel-name').textContent = books(on() ? [...list.children].filter((l) => !l.hidden).length : metas.length); // (after a search: those it left)
+      act('delete').hidden = act('onto').hidden = !on() || !picked.size;
       this.panel.querySelectorAll('.count').forEach((c) => (c.textContent = picked.size || ''));
       list.querySelectorAll('[data-id]').forEach((b) => b.parentElement.classList.toggle('picked', picked.has(b.dataset.id)));
       if (!picked.size) $('bulk-confirm').hidden = true;
@@ -154,6 +165,16 @@ export class PanelUI {
       picked.clear();
       if (!every) for (const m of seen) picked.add(m.id);
       sync();
+    });
+    const onto = $('f-onto');
+    onto.innerHTML = tr`<option value="" selected disabled hidden></option>${app.shelves.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}<option value="__new">New shelf</option><option value="__none">On no shelf</option>`;
+    onto.addEventListener('change', () => {
+      const v = onto.value;
+      const some = metas.filter((m) => picked.has(m.id));
+      const s = v === '__new' ? app.createShelf('') : null;
+      this.closePanel();
+      app.shelve(some, s ? s.id : v === '__none' ? null : v);
+      if (s) this.openShelfPanel({ shelfId: s.id, label: s.name }); // (to give it its name)
     });
     act('delete').addEventListener('click', () => {
       $('bulk-confirm').hidden = false;
@@ -177,6 +198,34 @@ export class PanelUI {
       this.closePanel();
       if (app.reader.isOpen) app.openBookById(id);
       else app.selectBook(id);
+    });
+  }
+
+  // ------------------------------------------------------------------ the bin
+  async openBin() {
+    const app = this.app;
+    const gone = (await store.goneBooks()).sort((a, b) => b.gone - a.gone);
+    if (!gone.length) return this.openIndex();
+    const body = this.openPanel(
+      'bin',
+      tr('Bin'),
+      `<ul class="rows books">${gone
+        .map((m) => {
+          const s = spineSize(app, m);
+          return tr`<li><button type="button" data-id="${esc(m.id)}" aria-label="Bring back ${esc(m.title)}"><span class="sp" aria-hidden="true"><i class="cloth" data-kind="${bindingKind(m.look)}" style="--w:${s.w};--h:${s.h};--c:${m.look.cloth}"></i></span><span class="w"><b>${esc(m.title)}</b>${m.author ? `<small>${esc(m.author)}</small>` : ''}</span>${ICON.undo}</button></li>`;
+        })
+        .join('')}</ul><section>${binRow('empty', 'Delete them for good', 'Delete them for good')}</section>`,
+    );
+    body.querySelector('.rows').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-id]');
+      if (!b) return;
+      b.disabled = true;
+      await app.unbin([gone.find((m) => m.id === b.dataset.id)]);
+      if (this.panelMode === 'bin') (gone.length > 1 ? this.openBin() : this.closePanel());
+    });
+    ask(body, 'empty', async () => {
+      await app.emptyBin(0);
+      this.openIndex();
     });
   }
 
@@ -253,7 +302,7 @@ export class PanelUI {
          <div class="line"><span>Strong shine-through</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="The other side’s print shows through more strongly"></button></div></section>
          <section><h3>New books</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="Binding for new books">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
          <section><div class="line"><span>Language</span><div class="seg" id="st-lang" role="radiogroup" aria-label="Language">${LANGS.map(([k, name]) => `<button type="button" role="radio" data-lang="${k}" aria-checked="${k === chosen}">${tr(name)}</button>`).join('')}</div></div></section>
-         <section><div class="line"><span>Storage</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>Backup</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="Save everything in one file" title="Save everything in one file"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="Bring a backup back" title="Bring a backup back">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>Add Folio to the Home Screen to keep your books safe.</p></section>
+         <section><div class="line"><span>Storage</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>Backup</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="Save everything in one file" title="Save everything in one file"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="Bring a backup back" title="Bring a backup back">${ICON.restore}</button></span></div><p class="quiet" id="st-keep" hidden>Add Folio to the Home Screen to keep your books safe.</p></section>
        </div>
        <div data-pane="help">${HOW}</div>`,
     );
@@ -389,7 +438,7 @@ export class PanelUI {
            <input id="f-section" value="${esc(meta.section || '')}" placeholder="Section" aria-label="Section" autocomplete="off" enterkeyhint="done" list="f-sections"${meta.shelf ? '' : ' hidden'}>
            <datalist id="f-sections">${sectionsOf(app.metas, meta.shelf).map((x) => `<option value="${esc(x)}">`).join('')}</datalist></div></section>
          <section><div class="cloths" role="radiogroup" aria-label="Colour">${this.clothTiles(look)}</div></section>
-         <section><div class="kinds" role="radiogroup" aria-label="Bound in">${this.kinds(bindingKind(look), look.cloth)}<button type="button" class="btn" data-act="material-all">All books</button></div></section>
+         <section><div class="kinds" role="radiogroup" aria-label="Bound in">${this.kinds(bindingKind(look), look.cloth)}<div class="confirm" data-ask="material-all"><button type="button" class="btn" data-act="material-all">All books</button><button type="button" class="btn" data-act="material-all-yes" aria-label="Bind all books like this" title="Bind all books like this" hidden>${ICON.check}</button><button type="button" class="btn" data-act="material-all-no" aria-label="Leave them" hidden>${ICON.close}</button></div></div></section>
          <section><div class="covers" id="d-covers"></div></section>
          ${meta.text ? '' : tr`<section><div class="line"><span>Right to left</span><button type="button" class="switch" id="d-rtl" role="switch" aria-checked="${!!meta.turned}" aria-label="The book is read from right to left"></button></div></section>`}
          ${meta.text ? tr`<section><button type="button" class="more" data-act="type">${ICON.type}<span>Type</span>${ICON.right}</button></section>` : ''}
@@ -491,7 +540,7 @@ export class PanelUI {
 
   /** The colours a binding comes in; one of its own stands first. */
   clothTiles(look) {
-    const cloths = CLOTHS.includes(look.cloth) ? CLOTHS : [look.cloth, ...CLOTHS];
+    const cloths = [...new Set([look.first, look.cloth])].filter((c) => c && !CLOTHS.includes(c)).concat(CLOTHS);
     return cloths.map((c) => `<button type="button" role="radio" class="pic cloth" data-cloth="${c}" data-kind="${bindingKind(look)}" style="--c:${c}" aria-checked="${c === look.cloth}" aria-label="${CLOTH_NAMES[c] || tr('Its own colour')}" title="${CLOTH_NAMES[c] || tr('Its own colour')}"></button>`).join('');
   }
   cloths(box, look) {
@@ -509,7 +558,7 @@ export class PanelUI {
       const t = ++turn;
       const { look } = meta;
       const pics = [];
-      for (const [mode, name] of [['image', "The PDF's first page"], ['cloth', 'Stamped']]) pics.push([`data-cover="${mode}"`, name, look.coverMode === mode, await coverPic(app, meta, { ...look, coverMode: mode }, 104)]);
+      for (const [mode, name] of [['image', tr(meta.text ? 'Its own cover' : "The PDF's first page")], ['cloth', 'Stamped']]) pics.push([`data-cover="${mode}"`, name, look.coverMode === mode, await coverPic(app, meta, { ...look, coverMode: mode }, 104)]);
       const own = await store.getOwnCover(meta.id).catch(() => null);
       const place = document.createElement('span');
       if (own) place.append(await coverPic(app, meta, { ...look, coverMode: 'own' }, 104));
@@ -574,7 +623,10 @@ export class PanelUI {
       choose(q('.kinds'), 'material', b.dataset.material);
       q('.cloths').querySelectorAll('.pic').forEach((x) => (x.dataset.kind = b.dataset.material));
     });
-    q('[data-act="material-all"]').addEventListener('click', () => app.setMaterialAll(bindingKind(meta.look)));
+    ask(body, 'material-all', (open) => {
+      open(false);
+      app.setMaterialAll(bindingKind(meta.look));
+    });
 
     // its paper: the library's, until changed here
     const back = q('[data-act="paper-lib"]');
@@ -612,6 +664,7 @@ const HOW = tr`<section><div class="how">
   ${draw(`<path d="M37 14C42 5 50 2 58 4c-7 7-12 17-21 42"/>${tip(54, 12)}`)}<span>Touch a page in the air and it stops</span>
   ${draw('<path d="M50 12V3h6v8" fill="var(--flag)" stroke="none"/><path d="M50 12V3h6v8" stroke="var(--flag)"/>')}<span>Tap a flag, then once more to go there</span>
   ${draw('<path d="M17 34c4-6 7-6 9-2s5 1 7-1"/><path d="M33 31l3-6L52 9l4 4-16 16z"/>')}<span>Hold a tool for its colours and more</span>
+  ${draw(`<path d="M22 14v22M19 14h6M19 36h6"/><path d="M31 31c3-6 6-6 7-2s4 2 6-2 5-3 6 1 4 1 7-2"/>`)}<span>Pen in hand, tap the paper and type</span>
   ${draw(`<path d="M30 16h9v26h-9z" fill="var(--panel)"/>${tip(34.5, 29)}<path d="M21 29h-7M17 25l-4 4 4 4M48 29h8M53 25l4 4-4 4"/>`)}<span>Hold a book to move it along the shelf</span>
 </div></section>
 <section class="keys">${[

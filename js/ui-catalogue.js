@@ -2,7 +2,7 @@
 // there already is opened.
 import { ICON } from './icons.js';
 import { lang as LANG, tr } from './lang.js';
-import { $, esc, field, typing } from './ui-common.js';
+import { clearing, $, esc, field, typing } from './ui-common.js';
 
 let C = null; // (catalogue.js, fetched when it is first wanted)
 const names = new Intl.DisplayNames([LANG === 'zh' ? 'zh-CN' : LANG], { type: 'language', fallback: 'code' });
@@ -16,6 +16,8 @@ export class CatalogueUI {
     const c = (this.cat ||= { words: '', lib: null, lang: null, jobs: new Map() });
     const body = this.openPanel('catalogue', tr('Catalogue'), tr`<div class="strips"><div class="strip" data-k="lib" role="group" aria-label="Library"></div><div class="strip" data-k="lang" role="group" aria-label="Language" hidden></div></div><div class="found"></div>`, field('f-cat', tr('Search free libraries'), c.words));
     const input = $('f-cat');
+    c.lib = c.lang = null; // (all libraries again; the words stay, marked, so that new ones take their place)
+    clearing(input);
     const box = body.querySelector('.found');
     const here = () => this.panelMode === 'catalogue' && body.contains(box);
     let wait = 0;
@@ -53,6 +55,7 @@ export class CatalogueUI {
     body.onscroll = () => here() && box.more && body.scrollTop + body.clientHeight > body.scrollHeight - 500 && box.more();
     this.lookUp(box);
     if (!matchMedia('(pointer: coarse)').matches || !c.words) input.focus({ preventScroll: true });
+    if (c.words) input.select();
   }
 
   /** What there is, for what stands in the field. */

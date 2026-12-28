@@ -21,9 +21,6 @@
 
 Folio turns the files you already have into books you can take off a shelf, open and leaf through. It runs entirely in the browser. There is no account and nothing to install, and your books stay on your device.
 
-> [!NOTE]
-> This is a modified version of [proclus381/folio](https://github.com/proclus381/folio), which created the shelf, the page turn, the light and the typesetter. See [what this version adds](#what-this-version-adds).
-
 ## Features
 
 ### Pages that behave like paper

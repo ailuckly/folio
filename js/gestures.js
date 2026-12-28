@@ -398,7 +398,9 @@ export class Gestures {
           this.drawing = null;
           this.pointers.clear();
           this.gesture = null;
-          return this.openNote(spot);
+          // (on a sticky note: that one opens)
+          const on = this.noteUnder(p.x0, p.y0, e.pointerType === 'touch' ? 1.5 : 1.1);
+          return on ? this.app.ui.openNote(on.note) : this.openNote(spot);
         }
         const last = this.hitPage(e.clientX, e.clientY);
         if (last) this.wrote = { at: performance.now(), ...last };

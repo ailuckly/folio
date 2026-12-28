@@ -68,6 +68,7 @@ export class UI {
     on('rb-back', () => r().returnToFinger());
     // no tool: to turn and move the pages
     on('rb-hand', () => {
+      r().startNote(false);
       if (r().tool) r().setTool(r().tool);
       this.pokeChrome();
     });

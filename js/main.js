@@ -1455,7 +1455,9 @@ class App {
     } catch {
       /* a pointer the browser no longer tracks: carry on without capture */
     }
-    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    // (but for words from the keyboard, pressed while they are written: they may be dragged)
+    const typing = this.reader.note && this.reader.typedUnder(e.clientX, e.clientY);
+    if (!typing && document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     const beside = this.ui.panelMode && e.pointerType !== 'mouse'; // (a tap beside a panel closes it, and turns nothing)
     if (beside) this.ui.closePanel();
     // a touch beside a popover closes it, and does nothing else (but a pen that comes down writes at once, if it's more than a tap)

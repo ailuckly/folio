@@ -109,6 +109,7 @@ export class Gestures {
     if (this.pointers.size === 2) {
       // pinch: abandon whatever the first finger started
       if (this.gesture && this.gesture.mode === 'note') this.dropNote(this.gesture, true);
+      if (this.gesture && this.gesture.mode === 'typed') this.dropTyped(this.gesture, true);
       if (this.gesture && this.gesture.mode === 'pick') this.offerPicked();
       if (this.drawing && this.drawing.mode === 'follow') this.followEnd(false);
       if (this.gesture && this.gesture.mode === 'catch') this.brakeAll(false);
@@ -133,6 +134,8 @@ export class Gestures {
     }
     if (this.pointers.size > 2) return;
 
+    // (words from the keyboard: dragged while they are written …)
+    if (this.note && this.takeTyped(e.clientX, e.clientY, e.pointerType)) return;
     // (a tap beside a note being typed ends it, and does nothing else)
     if (this.endNote() || performance.now() - (this.noteDone || -1e4) < 80) return void this.pointers.delete(e.pointerId);
 
@@ -155,6 +158,8 @@ export class Gestures {
     }
 
     if (this.takeNote(e.clientX, e.clientY, e.pointerType)) return;
+    // (… or later, with a mouse; a finger may want to turn the page there: it rests first, see armHold)
+    if (e.pointerType === 'mouse' && !quiet && this.takeTyped(e.clientX, e.clientY, e.pointerType)) return;
 
     const drawing = this.tool && (e.pointerType !== 'touch' || !this.app.penSeen);
     if (drawing) {
@@ -300,6 +305,10 @@ export class Gestures {
       this.dragNote(g, p);
       return;
     }
+    if (g.mode === 'typed') {
+      this.dragTyped(g, p);
+      return;
+    }
     if (g.mode === 'catch' && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) {
       // a swipe on with the leaf's own turn queues the next one; pulled any other way, the leaf is caught
       const [sx, sy] = this.laid(e.clientX - p.x0, e.clientY - p.y0);
@@ -379,6 +388,11 @@ export class Gestures {
     }
     if (g && g.mode === 'note') {
       this.dropNote(g, e.type === 'pointercancel');
+      return;
+    }
+    if (g && g.mode === 'typed') {
+      const quick = (e.timeStamp || performance.now()) - p.t0 < this.app.tapMs;
+      if (this.dropTyped(g, e.type === 'pointercancel') && quick) this.tap(p.x0, p.y0, p.type, e.timeStamp);
       return;
     }
     if (g && g.mode === 'slide') {
@@ -544,6 +558,11 @@ export class Gestures {
     }
     const over = !this.tool && !this.placing && this.noteUnder(x, y);
     this.app.canvas.title = over ? over.note.t : '';
+    if (!over && !this.placing && this.typedUnder(x, y)) {
+      h.target = 0;
+      this.app.canvas.style.cursor = 'move';
+      return;
+    }
     if (over || this.placing) {
       h.target = 0;
       this.app.canvas.style.cursor = over ? 'pointer' : 'copy';

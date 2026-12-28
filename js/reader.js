@@ -1035,7 +1035,7 @@ export class Reader {
 
   /** The app is being closed or put away: the last strokes and your place go in now. */
   saveNow() {
-    if (this.note) this.endNote();
+    if (this.note || this.moving) this.endNote();
     if (!this.active) return;
     if (this.ink) this.ink.saveNow();
     if (this.noteT) this.saveNotes();

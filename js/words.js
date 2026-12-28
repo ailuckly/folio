@@ -290,10 +290,15 @@ export class Words {
   /** A finger (or the mouse) went down on a page: held still on a word, it picks that up. */
   armHold(hit, p) {
     clearTimeout(this.holdT);
-    if (!hit || this.tool || this.fan || !this.text) return;
-    this.text.words(hit.page); // (have its words ready by then)
+    if (!hit || this.tool || this.fan) return;
+    if (this.text) this.text.words(hit.page); // (have its words ready by then)
     this.holdT = setTimeout(() => {
       if (!this.active || this.phase !== 'reading' || this.pointers.size !== 1 || !this.pointers.has(p.id) || Math.hypot(p.x - p.x0, p.y - p.y0) > STILL) return;
+      if (this.takeTyped(p.x0, p.y0, p.type)) {
+        this.releaseDrag(true);
+        return;
+      }
+      if (!this.text) return;
       const t = this.text.words(hit.page);
       const at = letterAt(t, hit.u, hit.v, 0.5);
       const w = at && wordAt(t, at.i);
@@ -436,7 +441,7 @@ export class Words {
   }
 
   dropPicked() {
-    if (this.note) this.endNote();
+    if (this.note || this.moving) this.endNote();
     if (this.lit) {
       this.lit = null;
       this.app.ui.hidePicked();

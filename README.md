@@ -46,7 +46,7 @@ Take a page by its corner and peel it as slowly as you like, or stop it in mid-a
 
 ![Four styles: Gutenberg, typescript, Song print and gold on indigo](docs/styles.jpg)
 
-EPUB, TXT and Markdown become a book with a title page, contents, running heads and footnotes. There are 7 everyday styles and 12 historical ones, offered according to the book's language and age. Plays and poems keep their speakers, verse lines and line numbers. A Chinese text can be a Song woodblock print, gold on indigo paper or a 1930s Shanghai edition, in columns and read from the right.
+EPUB, TXT and Markdown become a book with a title page, contents, running heads and footnotes. There are 7 everyday styles and 12 historical ones, offered according to the book's language and age. Plays and poems keep their speakers, verse lines and line numbers. Chinese novels in TXT get a contents list of their volumes and chapters, and the title and author are read from the first lines. A Chinese text can be a Song woodblock print, gold on indigo paper or a 1930s Shanghai edition, in columns and read from the right.
 
 ### A catalogue of free books
 
@@ -77,7 +77,7 @@ Read by a candle, an oil lamp, a banker's lamp, a fire, a sunny window or a rain
 | --- | --- |
 | PDF | Shown as it is. Scans can be searched only if they went through text recognition. |
 | EPUB | Typeset as a book. Files with DRM can't be opened. |
-| TXT, Markdown | Typeset as a book. |
+| TXT, Markdown | Typeset as a book. Chinese texts may be in UTF-8, GBK or Big5. |
 | XML (TEI) | Typeset as a book. This is the format scholars keep their editions in, such as the Perseus library's. |
 
 <details>
@@ -91,6 +91,8 @@ On Windows and Linux, use `Ctrl` for `⌘`.
 | --- | --- |
 | `←` `→` | Turn the page, or go to the next book on the shelf |
 | `Enter` / `Esc` | Open / close |
+| `Home` / `End` | Beginning / end of the open book |
+| `⌘O` | Add books, on the shelf |
 | `⌘F` | Search |
 | `⌘Z` / `⇧⌘Z` | Undo / redo |
 | `H` `P` `G` `E` | Highlighter, pen, pencil, eraser |
@@ -169,6 +171,7 @@ Bug reports, ideas and pull requests are welcome.
 **Fixed:**
 
 - Searching, selecting and copying Chinese and Japanese
+- Chapters, titles and authors of Chinese novels in TXT
 - Arabic, Hebrew, Hindi and Thai lettering on spines and covers
 - Dates, decimals and English paragraphs in typeset Arabic and Hebrew
 - Recognising scans and PDFs in columns that are read from right to left

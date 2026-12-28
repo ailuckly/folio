@@ -45,6 +45,7 @@ export class NotesUI {
 
   syncPlacing(on) {
     $('rb-note').setAttribute('aria-pressed', String(on));
+    $('rb-hand').setAttribute('aria-pressed', String(!on && !this.app.reader.tool));
   }
 
   // ------------------------------------------------------------------ one note

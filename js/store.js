@@ -97,11 +97,21 @@ export function putBooks(books) {
 
 /** made: { src, srcName, map }, for a book made here. */
 export async function addBook(book, fileBlob, coverBlob, made = null) {
-  return tx(['books', 'files', 'covers'], 'readwrite', (t) => {
-    t.objectStore('books').put(book);
-    t.objectStore('files').put({ id: book.id, blob: fileBlob, ...(made || {}) });
-    if (coverBlob) t.objectStore('covers').put({ id: book.id, blob: coverBlob });
-  });
+  const add = () =>
+    tx(['books', 'files', 'covers'], 'readwrite', (t) => {
+      t.objectStore('books').put(book);
+      t.objectStore('files').put({ id: book.id, blob: fileBlob, ...(made || {}) });
+      if (coverBlob) t.objectStore('covers').put({ id: book.id, blob: coverBlob });
+    });
+  try {
+    return await add();
+  } catch (err) {
+    // no room left: what lies in the bin makes some
+    const gone = err && err.name === 'QuotaExceededError' ? await goneBooks() : [];
+    if (!gone.length) throw err;
+    for (const m of gone) await deleteBook(m.id);
+    return add();
+  }
 }
 
 export function getFile(id) {

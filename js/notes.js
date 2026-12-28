@@ -66,7 +66,7 @@ export function joinNotes(mine, others) {
   return [...(mine || []), ...(others || []).filter((n) => n && n.id && !here.has(n.id))];
 }
 
-export class Notes {
+export class Stickies {
   // =============================================================== the book's notes
   openNotes() {
     this.placing = false;

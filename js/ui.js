@@ -409,14 +409,16 @@ export class UI {
     $('toast').classList.remove('on');
   }
 
-  /** A file that is ready and waits for a tap. → true once it's tapped, false if something else was said since. */
-  offer(name) {
-    this.toast(name, 300000);
+  /** Something that is ready and waits for a tap, a file for one. → true once it's tapped, false if it wasn't, or something else was said since. */
+  offer(name, label = tr('Save'), ms = 300000) {
+    this.toast(name, ms);
+    clearTimeout(this.toastT);
+    this.toastT = setTimeout(() => this.hideToast(), ms);
     const t = $('toast');
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'btn';
-    b.textContent = tr('Save');
+    b.textContent = label;
     t.append(b);
     t.classList.add('offer');
     return new Promise((done) => {

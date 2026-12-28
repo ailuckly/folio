@@ -429,4 +429,6 @@ export default {
   'Remove the highlight': '删除划线',
   'A note on the page': '写在书页上的笔记',
   'Pen in hand, tap the paper and type': '拿着笔时，点一下纸面就能打字',
+  'A new version is ready': '新版已准备好',
+  Reload: '刷新',
 };

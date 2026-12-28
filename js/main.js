@@ -1870,8 +1870,19 @@ app.init().catch((err) => {
 // Offline support. Service workers need a secure context (https:// or localhost); add ?dev to the URL
 // while editing the app so a cached copy never shadows your changes.
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  if (!new URLSearchParams(location.search).has('dev')) navigator.serviceWorker.register('sw.js').catch(() => {});
-  else
+  if (!new URLSearchParams(location.search).has('dev')) {
+    // A new version has been fetched while this one was running: at the shelf, with nothing going on, it takes its place at
+    // once. Whoever is reading, or in the middle of something, is only told; it is there the next time anyway.
+    let had = !!navigator.serviceWorker.controller; // (the very first one is no news)
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!had) return void (had = true);
+      const { ui, reader } = app;
+      const idle = !(reader && reader.isOpen) && !app.importing && !app.backing && !(ui && (ui.panelMode || ui.popped || ui.taken)) && !document.activeElement?.matches('input, textarea');
+      if (idle || !ui) location.reload();
+      else if (!ui.taken) ui.offer(tr('A new version is ready'), tr('Reload'), 12000).then((yes) => yes && location.reload());
+    });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  } else
     // ?dev: let go of a worker registered on an earlier visit, so its cache can't serve old files
     navigator.serviceWorker
       .getRegistrations()

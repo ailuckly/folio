@@ -1430,7 +1430,7 @@ class App {
     const shelfId = this.shelf.mode === 'case' ? this.shelf.row.shelfId : null;
     let res = null;
     await this.queueImport(1, async () => {
-      res = await this.takeFiles([file], shelfId, { source: sourceOf(row), title: row.title, author: row.author, sure: /^(?:archive|gutenberg|standard)$/.test(row.lib), rtl: !!row.rtl, step: (p) => step(0.8 + 0.2 * p) });
+      res = await this.takeFiles([file], shelfId, { source: sourceOf(row), title: row.title, author: row.author, sure: row.sure || /^(?:archive|gutenberg|standard)$/.test(row.lib), rtl: !!row.rtl, step: (p) => step(0.8 + 0.2 * p) });
     });
     if (res && res.failed.length) throw Object.assign(new Error('import'), { status: 'cannot be read' });
     return res && (res.added[0] || (res.known[0] && res.known[0].meta));

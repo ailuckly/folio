@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { dir, keep, run, start, until } = require('./drive.cjs');
@@ -78,6 +79,29 @@ test('books open from the file manager, and everything is there after a restart'
   });
   assert.deepEqual(lists, { changed: [], key: 'a-a-milne_the-red-house-mystery' });
 
+  // a library of your own is read whatever its site allows a page; only the app's scripts get there, and only its site is told the password
+  const asked = [];
+  const own = http.createServer((req, res) => {
+    asked.push(req.headers.authorization);
+    if (req.url === '/' || !req.headers.authorization) return res.writeHead(req.url === '/' ? 404 : 401).end();
+    res.setHeader('content-type', 'application/atom+xml');
+    res.end(`<feed xmlns="http://www.w3.org/2005/Atom"><title>Mine</title><entry><title>One</title><id>1</id><link rel="http://opds-spec.org/acquisition" type="text/plain" href="${req.url === '/opds' ? '/one.txt' : ''}"/></entry></feed>`);
+  });
+  await new Promise((r) => own.listen(0, '127.0.0.1', r));
+  test.after(() => own.close());
+  const site = `127.0.0.1:${own.address().port}`;
+  assert.deepEqual(await app.page.evaluate(async (address) => {
+    const { joinLibrary, look, fetchOwn, dropLibrary } = await import('/js/ownlib.js');
+    const no = await joinLibrary({ address }).catch((e) => e.why);
+    const lib = await joinLibrary({ address, user: 'me', pass: 'päss' });
+    const { rows } = await look(lib, null);
+    const size = (await fetchOwn(rows[0])).size;
+    dropLibrary(lib.id);
+    const lost = await joinLibrary({ address: '127.0.0.1:1' }).catch((e) => e.why);
+    return [no, lib.name, lib.url, rows.map((r) => r.title), size > 100, lost, (await fetch('/.reach')).status, (await fetch('/.reach', { headers: { 'x-folio-to': 'file:///etc/hosts' } })).status];
+  }, site), ['sign', 'Mine', `http://${site}/opds`, ['One'], true, 'lost', 404, 404]);
+  assert.equal(asked.at(-1), `Basic ${Buffer.from('me:päss').toString('base64')}`);
+
   // a mark made just before the window closes is kept
   await app.page.evaluate(async (book) => {
     const store = await import('/js/store.js');
@@ -86,7 +110,7 @@ test('books open from the file manager, and everything is there after a restart'
   // (a shader that fails without a word from the compiler: the software renderer of a machine without a graphics card
   // gave way. A real mistake in one is explained, and counts)
   const gaveWay = /VALIDATE_STATUS false[\s\S]*Program Info Log:\s*$/;
-  const wrong = app.errors.filter((e) => !/ranInline|inline script|404/.test(e) && !gaveWay.test(e));
+  const wrong = app.errors.filter((e) => !/ranInline|inline script|40[14]|502/.test(e) && !gaveWay.test(e));
   await app.close();
   assert.deepEqual(wrong, []);
 

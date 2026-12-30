@@ -49,6 +49,8 @@ EPUB, TXT and Markdown become a book with a title page, contents, running heads 
 
 Search Project Gutenberg, the Internet Archive, Standard Ebooks, Wikisource, Perseus and three more libraries from **＋ → Catalogue**. The book you choose goes straight onto the shelf.
 
+You can add **libraries of your own** beside them, there or in the settings: the OPDS address of Calibre, Calibre-Web, Kavita or Komga, a repository on GitHub, or a folder on a web server. The website can only read libraries that allow it, as GitHub does. The apps, from version 1.1, read them all, including one on a computer at home.
+
 ### A room to read in
 
 ![A page turning by the light of an oil lamp](docs/night.jpg)
@@ -112,7 +114,7 @@ The apps are not signed yet, so your system will warn you the first time; the re
 
 ## Your books stay with you
 
-Books, notes and reading positions are kept in your browser's own storage (IndexedDB). None of it is uploaded, and the app works offline after the first visit. It goes online only for the catalogue: your search words and downloads then go to the libraries you search.
+Books, notes and reading positions are kept in your browser's own storage (IndexedDB). None of it is uploaded, and the app works offline after the first visit. It goes online only for the catalogue and libraries you add yourself: your search words and downloads then go to the libraries you search.
 
 That also means nobody else has a copy. Clearing the site's data deletes your library, and nothing is synced between devices. **Settings → Backup** saves everything in one ZIP file, which you can restore on another device.
 
@@ -147,7 +149,7 @@ js/
   lights.js           the lights; lightfield.js works out how they fall on a page
   ink.js              pen, pencil and highlighter; notes.js, markers.js
   library.js          import and export; store.js, backup.js
-  catalogue.js        the free libraries; wikisource.js
+  catalogue.js        the free libraries; wikisource.js, ownlib.js (your own)
   ui*.js              the interface; lang.js and lang/ translate it
   type/               the typesetter: reads EPUB, TXT, Markdown and TEI, writes a PDF
 desktop/              the app for Windows, macOS and Linux (Electron)

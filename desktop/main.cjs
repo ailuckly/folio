@@ -1,7 +1,7 @@
 // Folio as a desktop app: a window round the same files the website serves. Nothing in ../js knows about it; what the
 // desktop adds (opening files, menus, a safe goodbye) is done from here through window.folio.
 'use strict';
-const { app, BrowserWindow, Menu, protocol, session, shell, screen } = require('electron');
+const { app, BrowserWindow, Menu, net, protocol, session, shell, screen } = require('electron');
 const { createHash, randomUUID } = require('node:crypto');
 const { createReadStream, readFileSync, writeFileSync, statSync } = require('node:fs');
 const { readFile } = require('node:fs/promises');
@@ -70,6 +70,7 @@ async function serve(request) {
   const none = new Response('Not found', { status: 404 });
   const url = new URL(request.url);
   if (url.host !== 'folio') return none;
+  if (url.pathname === '/.reach') return reach(request);
   if (url.pathname.startsWith('/.open/')) {
     const token = url.pathname.slice('/.open/'.length);
     const file = lent.get(token);
@@ -95,6 +96,25 @@ async function serve(request) {
     });
   } catch {
     return none;
+  }
+}
+
+/**
+ * What is at an address of one of your own libraries (js/ownlib.js), whatever its site allows a web page. The address comes in a
+ * header, which only Folio's own scripts can set: a picture or a link in a book gets nowhere here. Only read, and without cookies.
+ */
+async function reach(request) {
+  const to = request.headers.get('x-folio-to') || '';
+  if (request.method !== 'GET' || !/^https?:\/\//i.test(to)) return new Response('Not found', { status: 404 });
+  const auth = request.headers.get('x-folio-auth');
+  try {
+    const res = await net.fetch(to, { headers: auth ? { authorization: auth } : {}, credentials: 'omit', signal: request.signal, bypassCustomProtocolHandlers: true });
+    const headers = { 'x-folio-at': res.url || to, 'cache-control': 'no-store' };
+    // (it arrives unpacked: then its length is another)
+    for (const h of res.headers.has('content-encoding') ? ['content-type'] : ['content-type', 'content-length']) if (res.headers.has(h)) headers[h] = res.headers.get(h);
+    return new Response(res.body, { status: res.status, headers });
+  } catch {
+    return new Response('No answer', { status: 502, headers: { 'x-folio-lost': '1' } });
   }
 }
 

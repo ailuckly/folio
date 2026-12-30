@@ -1818,6 +1818,21 @@ input[type='range']::-moz-range-thumb {
   color: var(--text2);
   opacity: 0.8;
 }
+.hint {
+  margin: 8px 2px 0;
+  line-height: 1.45;
+}
+.hint.wrong {
+  margin: 14px 2px;
+  color: var(--flag);
+  font-size: 15px;
+}
+.btn.wide {
+  width: 100%;
+}
+.btn[aria-busy='true'] {
+  opacity: 0.55;
+}
 .card.with {
   display: flex;
 }
@@ -2384,11 +2399,13 @@ body[data-mode='reading'] #empty {
   color: var(--text2);
 }
 .found h3 svg,
-.found > .rows svg {
+.found > .rows svg,
+#st-libs svg {
   width: 18px;
   height: 18px;
   opacity: 0.55;
 }
+#st-libs .w,
 .found > .rows .w {
   flex: 1;
 }

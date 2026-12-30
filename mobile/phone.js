@@ -1,5 +1,5 @@
-// What a phone needs besides the website: books opened from other apps, folders, files saved where you choose, the back
-// button, the whole screen, and word of new versions. The other half is android/…/FolioPlugin.java.
+// What a phone needs besides the website: books opened from other apps, folders, your own libraries, files saved where you
+// choose, the back button, the whole screen, and word of new versions. The other half is android/…/FolioPlugin.java.
 import { setIcon } from './icons.js';
 import { lang } from './lang.js';
 
@@ -73,6 +73,29 @@ folio.pickFolder = async () => {
   if (!files) return; // (thought better of)
   const all = await filesOf(files);
   folio.addFolder(all, (f) => f.webkitRelativePath);
+};
+
+// ------------------------------------------------------------------ libraries of your own
+folio.allow = async (url) => (await Folio.allow({ url })).ok;
+/** What is at an address, whatever its site allows a web page (ownlib.js) → a Response, as fetch gives it. */
+folio.reach = async (url, { auth, signal, step }) => {
+  signal?.throwIfAborted();
+  const id = crypto.randomUUID();
+  const leave = () => Folio.leave({ id });
+  const steps = step && (await Folio.addListener('reached', (x) => x.id === id && x.of > 0 && step(Math.min(0.99, x.have / x.of))));
+  signal?.addEventListener('abort', leave);
+  try {
+    signal?.throwIfAborted();
+    const stopped = new Promise((_, no) => signal?.addEventListener('abort', () => no(signal.reason), { once: true })); // (at once, whatever the other end does)
+    const { status, type, at, file, lost } = await Promise.race([Folio.reach({ id, url, auth }), stopped]);
+    if (lost) return new Response('', { status: 502, headers: { 'x-folio-lost': lost } });
+    const blob = await (await fetch(window.Capacitor.convertFileSrc(file))).blob();
+    return new Response([204, 205, 304].includes(status) ? null : blob, { status, headers: { 'content-type': type || 'application/octet-stream', 'x-folio-at': new URL(at).href } });
+  } finally {
+    signal?.removeEventListener('abort', leave);
+    steps?.remove();
+    leave();
+  }
 };
 
 // ------------------------------------------------------------------ files that are saved

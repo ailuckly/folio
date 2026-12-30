@@ -12,6 +12,7 @@ import * as store from './store.js';
 import { CLOTHS, CLOTH_NAMES } from './textures.js';
 import { flagsOf } from './markers.js';
 import { Numbers, fold } from './text.js';
+import { ownLibraries } from './ownlib.js';
 import { $, DESKTOP, ask, binRow, books, choose, esc, field, fill, slider, typing, clearing, wantsDesktop } from './ui-common.js';
 import { SKIN_TILES, coverPic, spinePic, spineSize, tile } from './ui-pictures.js';
 
@@ -326,6 +327,7 @@ export class PanelUI {
          <section><div class="line"><span>Wears as you read</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="Books wear as you read them"></button></div>
          <div class="line"><span>Strong shine-through</span><button type="button" class="switch" id="st-through" role="switch" aria-checked="${app.strongThrough}" aria-label="The other side’s print shows through more strongly"></button></div></section>
          <section><h3>New books</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="Binding for new books">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
+         <section><h3>Libraries of your own</h3><ul class="rows" id="st-libs">${ownLibraries().map((l) => `<li><button type="button" data-own="${esc(l.id)}"><span class="w">${esc(l.name)}</span>${ICON.right}</button></li>`).join('')}<li>${this.joinRow()}</li></ul></section>
          <section><div class="line"><span>Language</span><div class="seg" id="st-lang" role="radiogroup" aria-label="Language">${LANGS.map(([k, name]) => `<button type="button" role="radio" data-lang="${k}" aria-checked="${k === chosen}">${tr(name)}</button>`).join('')}</div></div></section>
          <section><div class="line"><span>Storage</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>Backup</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="Save everything in one file" title="Save everything in one file"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="Bring a backup back" title="Bring a backup back">${ICON.restore}</button></span></div><p class="quiet" id="st-keep" hidden>Add Folio to the Home Screen to keep your books safe.</p></section>
          ${wantsDesktop() ? tr`<section><div class="line"><span>Desktop app</span><a class="ib" id="st-desktop" href="${DESKTOP}" target="_blank" rel="noopener" aria-label="Download the desktop app" title="Download the desktop app">${ICON.desktop}</a></div></section>` : ''}
@@ -356,6 +358,10 @@ export class PanelUI {
     body.querySelector('#st-lang').addEventListener('click', (e) => {
       const b = e.target.closest('[data-lang]');
       if (b && b.dataset.lang !== chosen) app.setLang(b.dataset.lang);
+    });
+    body.querySelector('#st-libs').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (b) this.openLibrary(b.dataset.own);
     });
     const { storage } = navigator;
     Promise.all([storage && storage.estimate ? storage.estimate() : null, storage && storage.persisted ? storage.persisted() : null])

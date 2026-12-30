@@ -13,13 +13,13 @@
 [![许可证：GPL v3](https://img.shields.io/badge/license-GPL--3.0-4a4a55)](LICENSE)
 [![欢迎 PR](https://img.shields.io/badge/PRs-welcome-5f6b3a)](#参与贡献)
 
-[在线使用](https://ailuckly.github.io/folio/) · [功能](#功能) · [开始使用](#开始使用) · [开发](#开发) · [参与贡献](#参与贡献) · [English](README.md)
+[在线使用](https://ailuckly.github.io/folio/) · [下载](https://github.com/ailuckly/folio/releases/latest) · [功能](#功能) · [开始使用](#开始使用) · [开发](#开发) · [参与贡献](#参与贡献) · [English](README.md)
 
 </div>
 
 ![橡木搁板上的一排布面精装书，选中的一本正面朝外](docs/shelf.jpg)
 
-Folio 把你手头的文件变成书：从书架上抽出来，翻开，一页页读。它完全在浏览器里运行，不用注册，不用安装，书都留在你自己的设备上。
+Folio 把你手头的文件变成书：从书架上抽出来，翻开，一页页读。可以直接在浏览器里用，不用安装；也有 Windows、macOS、Linux 和安卓的安装版。不用注册，书都留在你自己的设备上。
 
 ## 功能
 
@@ -104,6 +104,12 @@ EPUB、TXT 和 Markdown 会排成一本真正的书，有扉页、目录、页�
 
 </details>
 
+## 安装版
+
+[下载最新版](https://github.com/ailuckly/folio/releases/latest)，支持 Windows、macOS 13 或更新、Linux、安卓 8 或更新。装好后，可以在文件管理器里直接用 Folio 打开 PDF、EPUB、TXT 和 Markdown。安卓平板分屏时，还能把书从旁边的窗口拖进来。
+
+安装包还没有签名，第一次打开时系统会提醒，处理办法写在下载页上。安装版有自己的书架，要把浏览器里的书搬过去，用**设置 → 备份**。
+
 ## 书只在你手里
 
 书、笔记和阅读位置都存在浏览器自己的存储里（IndexedDB）。这些内容都不会上传，打开过一次之后断网也能用。只有用免费书库时才联网：搜索词和下载请求会发给对应的书库。
@@ -144,7 +150,9 @@ js/
   catalogue.js        免费书库；wikisource.js
   ui*.js              界面；lang.js 和 lang/ 负责翻译
   type/               排版引擎：读 EPUB、TXT、Markdown 和 TEI，写出 PDF
-desktop/              原项目的桌面版（这里不构建）
+desktop/              Windows、macOS、Linux 安装版（Electron）
+mobile/               安卓安装版（Capacitor）
+releases/             更新说明，以及怎样发布新版本
 ```
 
 ### 部署

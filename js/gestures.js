@@ -106,6 +106,12 @@ export class Gestures {
     if (this.phase !== 'reading') return;
 
     clearTimeout(this.holdT);
+    if (this.aside) {
+      // the lexicon lies beside it: a word held is looked up, a tap puts the lexicon away (pointerUp)
+      if (this.pointers.size > 1) return;
+      this.gesture = { mode: 'aside' };
+      return this.armHold(this.hitPage(e.clientX, e.clientY), p);
+    }
     if (this.pointers.size === 2) {
       // pinch: abandon whatever the first finger started
       if (this.gesture && this.gesture.mode === 'note') this.dropNote(this.gesture, true);
@@ -395,6 +401,11 @@ export class Gestures {
       if (this.dropTyped(g, e.type === 'pointercancel') && quick) this.tap(p.x0, p.y0, p.type, e.timeStamp);
       return;
     }
+    if (g && g.mode === 'aside') {
+      this.gesture = null;
+      if (e.type !== 'pointercancel' && (p.far || 0) < 12 && (e.timeStamp || performance.now()) - p.t0 < this.app.tapMs) this.app.lexicon.putAway();
+      return;
+    }
     if (g && g.mode === 'slide') {
       this.gesture = null;
       this.endSlide(e.type === 'pointercancel' ? 0 : p.vx);
@@ -551,6 +562,11 @@ export class Gestures {
   /** The mouse over the open book: only the page edge under it answers, the book itself lies still. */
   mouseHover(x, y) {
     const h = this.hover;
+    if (this.aside) {
+      h.target = 0;
+      this.app.canvas.style.cursor = 'default';
+      return;
+    }
     if (this.pickFlag(x, y)) {
       h.target = 0;
       this.app.canvas.style.cursor = 'pointer';
@@ -595,7 +611,7 @@ export class Gestures {
 
 
   wheel(e) {
-    if (!this.active || this.phase !== 'reading') return;
+    if (!this.active || this.phase !== 'reading' || this.aside) return;
     this.app.ui.closeNote();
     if (e.ctrlKey || e.metaKey) {
       const z0 = this.zoomTarget;

@@ -281,6 +281,12 @@ body[data-mode='shelf'] #bar-name {
   box-shadow: none;
   color: var(--text2);
 }
+/* (on a phone held sideways, the title of the book stands there) */
+@media (max-height: 430px) {
+  body[data-mode='shelf']:not(:has(#case-btn[aria-pressed='true'], #dict-btn[aria-pressed='true'])) #bar-name {
+    display: none;
+  }
+}
 
 /* ------------------------------------------------------------------ the tray: pages, tools */
 #tray {

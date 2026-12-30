@@ -1,12 +1,13 @@
-appId: io.github.proclus381.folio # never change: installers find the earlier version by it
+appId: io.github.ailuckly.folio # never change: installers find the earlier version by it
 productName: Folio
-copyright: Copyright © proclus381
+copyright: Copyright © proclus381, with changes by ailuckly
 directories:
   output: dist
   buildResources: build
 files:
   - main.cjs
   - updates.cjs
+  - words.cjs
   - package.json
   - from: ..
     to: web
@@ -18,9 +19,9 @@ extraResources: # (outside the archive, where they can be read)
   - { from: ../LICENSE, to: LICENSE.txt }
   - { from: ../COPYRIGHT, to: COPYRIGHT.txt }
 # where the app looks for new versions; the release workflow uploads the files
-publish: { provider: github, owner: proclus381, repo: folio }
+publish: { provider: github, owner: ailuckly, repo: folio }
 npmRebuild: false
-electronLanguages: [en, en-US] # (the app's own texts are English)
+electronLanguages: [en, en-US, zh_CN, zh_TW, zh-CN, zh-TW] # (what the app is in. The Mac writes them its own way; without them the page isn't told that the system is Chinese)
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
@@ -33,7 +34,9 @@ toolsets:
 
 win:
   icon: ../icons/icon-512.png
-  target: [{ target: nsis, arch: [x64] }]
+  target: [{ target: nsis, arch: [x64] }, { target: portable, arch: [x64] }]
+portable:
+  artifactName: Folio-${version}-windows-${arch}-portable.${ext}
 nsis:
   artifactName: Folio-${version}-windows-${arch}.${ext}
   oneClick: false
@@ -66,5 +69,5 @@ linux:
 appImage:
   artifactName: Folio-${version}-linux-${arch}.${ext}
 deb:
-  packageName: folio-reader
+  packageName: folio-ailuckly
   artifactName: Folio-${version}-linux-${arch}.${ext}

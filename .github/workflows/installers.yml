@@ -1,0 +1,204 @@
+# The installers of this version of Folio: Windows, macOS, Linux and Android. Started by hand with a version, it puts them into a
+# draft of a release (releases/README.md); otherwise it only builds them and tries them out.
+name: Installers
+
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', 'mobile/**', 'releases/**', '.github/workflows/installers.yml']
+  pull_request:
+    paths: ['desktop/**', 'mobile/**', 'releases/**', '.github/workflows/installers.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to make a draft of, such as 1.0.0 (left empty: only build and test)'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  version:
+    if: github.repository == 'ailuckly/folio'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          if [ -n "$ASKED" ]; then
+            [ "$GITHUB_REF" = "refs/heads/$MAIN" ] || { echo '::error::Releases are made from the main branch'; exit 1; }
+            python3 releases/notes.py "$ASKED" "$GITHUB_REPOSITORY" > /dev/null
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$ASKED" > /dev/null 2>&1; then echo "::error::Version $ASKED is out already"; exit 1; fi
+          fi
+          echo "version=$ASKED" >> "$GITHUB_OUTPUT"
+        env:
+          ASKED: ${{ inputs.version }}
+          MAIN: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ github.token }}
+
+  desktop:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest, app: dist/win-unpacked/Folio.exe }
+          - { name: mac, os: macos-latest, app: dist/mac-arm64/Folio.app/Contents/MacOS/Folio }
+          - { name: linux, os: ubuntu-latest, app: dist/linux-unpacked/folio }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    env:
+      GH_TOKEN: ${{ github.token }} # (Electron is fetched from GitHub)
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - name: Build
+        run: npx electron-builder --publish never "-c.extraMetadata.version=$VERSION"
+        env:
+          VERSION: ${{ needs.version.outputs.version || '0.0.0' }}
+      - name: Try the app
+        timeout-minutes: 10
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1400x1000x24' npm test; else npm test; fi
+        env:
+          FOLIO_APP: ${{ matrix.app }}
+          FOLIO_SHOT: dist/${{ matrix.name }}.png
+      - name: Try an update
+        timeout-minutes: 14
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1400x1000x24' npm run test:update; else npm run test:update; fi
+      - name: Try the installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Must($what, $ok) { if (-not $ok) { throw "Not so: $what" }; "ok: $what" }
+          $classes = 'HKCU:\Software\Classes'
+          $id = 'Ailuckly.Folio.Book'
+          $before = (Get-Item "$classes\.pdf" -ErrorAction Ignore)?.GetValue('')
+          Start-Process (Get-Item dist/Folio-*-windows-x64.exe) /S -Wait
+          $exe = (Get-Item "$classes\$id\shell\open\command").GetValue('').Split('"')[1]
+          Must 'the app is installed' (Test-Path $exe)
+          Must "it has a folder of its own: $exe" ($exe -like '*\folio-ailuckly\Folio.exe')
+          Must 'it is offered for PDFs' ((Get-Item "$classes\.pdf\OpenWithProgids").GetValueNames() -contains $id)
+          Must 'the default for PDFs is untouched' ((Get-Item "$classes\.pdf").GetValue('') -eq $before)
+          Start-Process (Get-Item "$(Split-Path $exe)/Uninstall *.exe") /S -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path $exe); $i++) { Start-Sleep 1 }
+          Must 'the app is gone' (-not (Test-Path $exe))
+          Must 'nothing is offered any more' (-not (Test-Path "$classes\$id"))
+      - uses: actions/upload-artifact@v7
+        with:
+          name: folio-${{ matrix.name }}
+          path: |
+            desktop/dist/Folio-*
+            desktop/dist/latest*.yml
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-${{ matrix.name }}
+          path: desktop/dist/${{ matrix.name }}.png
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      test_key: ${{ steps.build.outputs.test_key }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+        working-directory: mobile
+      - id: build
+        name: Build
+        working-directory: mobile
+        run: |
+          npm run sync
+          if [ -n "$KEY" ]; then
+            export FOLIO_KEYSTORE="$RUNNER_TEMP/folio.jks"
+            printf %s "$KEY" | base64 -d > "$FOLIO_KEYSTORE"
+          else
+            echo 'test_key=true' >> "$GITHUB_OUTPUT"
+            echo '::warning::No release key: the Android app is signed with a test key (mobile/README.md)'
+          fi
+          cd android && ./gradlew --console=plain assembleRelease "-PfolioVersion=$VERSION"
+          rm -f "$RUNNER_TEMP/folio.jks"
+          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Folio-$VERSION-android.apk"
+        env:
+          VERSION: ${{ needs.version.outputs.version || '0.0.1' }}
+          # (only for a release: nothing else is given the key)
+          KEY: ${{ needs.version.outputs.version != '' && secrets.FOLIO_KEYSTORE_BASE64 || '' }}
+          FOLIO_KEY_PASSWORD: ${{ needs.version.outputs.version != '' && secrets.FOLIO_KEY_PASSWORD || '' }}
+      - name: Who signed it
+        run: $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/apksigner verify --print-certs Folio-*-android.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: folio-android
+          path: Folio-*-android.apk
+          if-no-files-found: error
+
+  draft:
+    needs: [version, desktop, android]
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: folio-*
+          path: files
+          merge-multiple: true
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: 'files/Folio-*'
+      - name: Draft it
+        run: |
+          python3 releases/notes.py "$VERSION" "$GH_REPO" $([ "$TEST_KEY" = true ] && echo --test-key) > notes.md
+          cd files
+          sha256sum Folio-*.{exe,dmg,apk,AppImage,deb} > SHA256SUMS.txt
+          how=(--draft)
+          case "$VERSION" in *-*) how+=(--prerelease) ;; esac
+          # an earlier draft of this version makes way (never a release that is out)
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft and .tag_name == "v'"$VERSION"'") | .id' > ../drafts
+          while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done < ../drafts
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --notes-file ../notes.md --title "Folio $VERSION" "${how[@]}" Folio-* latest*.yml SHA256SUMS.txt
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          TEST_KEY: ${{ needs.android.outputs.test_key }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

@@ -1,0 +1,61 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+android {
+    namespace = "io.github.ailuckly.folio"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "io.github.ailuckly.folio"
+        minSdkVersion rootProject.ext.minSdkVersion
+        // 1.2.3 → 1020399, 1.2.3-beta.4 → 1020304 (Android only takes a higher number for a newer app)
+        def version = (project.findProperty('folioVersion') ?: '0.0.1').toString()
+        def (numbers, before) = version.contains('-') ? version.split('-', 2) : [version, null]
+        def (major, minor, patch) = numbers.tokenize('.')*.toInteger()
+        versionCode((major * 100 + minor) * 10000 + patch * 100 + (before ? (before.findAll(/\d+/) ? before.findAll(/\d+/).last().toInteger() : 0) : 99))
+        versionName version
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // The key is nobody's but the maintainer's (KEY.md). Without it, what is built is signed with this computer's test key.
+    def keyFile = System.getenv('FOLIO_KEYSTORE')
+    signingConfigs {
+        if (keyFile) {
+            folio {
+                storeFile file(keyFile)
+                storePassword System.getenv('FOLIO_KEY_PASSWORD')
+                keyAlias 'folio'
+                keyPassword System.getenv('FOLIO_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig keyFile ? signingConfigs.folio : signingConfigs.debug
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'

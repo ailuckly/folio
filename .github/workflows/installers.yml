@@ -97,9 +97,15 @@ jobs:
           Must "it has a folder of its own: $exe" ($exe -like '*\folio-ailuckly\Folio.exe')
           Must 'it is offered for PDFs' ((Get-Item "$classes\.pdf\OpenWithProgids").GetValueNames() -contains $id)
           Must 'the default for PDFs is untouched' ((Get-Item "$classes\.pdf").GetValue('') -eq $before)
-          Start-Process (Get-Item "$(Split-Path $exe)/Uninstall *.exe") /S -Wait
-          for ($i = 0; $i -lt 30 -and (Test-Path $exe); $i++) { Start-Sleep 1 }
-          Must 'the app is gone' (-not (Test-Path $exe))
+          # (something looks into the program for three seconds, as a virus scanner may)
+          $held = Start-ThreadJob { $f = [IO.File]::Open($using:exe, 'Open', 'Read', 'Read'); Start-Sleep 3; $f.Close() }
+          Start-Sleep 1
+          $dir = Split-Path $exe
+          Start-Process (Get-Item "$dir/Uninstall *.exe") /S -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path $dir); $i++) { Start-Sleep 1 }
+          Receive-Job $held -Wait
+          Get-ChildItem $dir -Recurse -File -ErrorAction Ignore | Select-Object -First 20 | ForEach-Object { "left behind: $($_.FullName)" }
+          Must 'the app is gone, with its folder' (-not (Test-Path $dir))
           Must 'nothing is offered any more' (-not (Test-Path "$classes\$id"))
       - name: Try an update
         timeout-minutes: 14

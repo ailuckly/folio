@@ -81,10 +81,7 @@ jobs:
         env:
           FOLIO_APP: ${{ matrix.app }}
           FOLIO_SHOT: dist/${{ matrix.name }}.png
-      - name: Try an update
-        timeout-minutes: 14
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1400x1000x24' npm run test:update; else npm run test:update; fi
+      # (before the update, which installs into a place of its own: the installer goes where the app was last)
       - name: Try the installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -104,6 +101,10 @@ jobs:
           for ($i = 0; $i -lt 30 -and (Test-Path $exe); $i++) { Start-Sleep 1 }
           Must 'the app is gone' (-not (Test-Path $exe))
           Must 'nothing is offered any more' (-not (Test-Path "$classes\$id"))
+      - name: Try an update
+        timeout-minutes: 14
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a -s '-screen 0 1400x1000x24' npm run test:update; else npm run test:update; fi
       - uses: actions/upload-artifact@v7
         with:
           name: folio-${{ matrix.name }}

@@ -48,6 +48,7 @@ async function open(app, ...files) {
   const gone = new Promise((r) => child.once('exit', r));
   const browser = await until('the app to start', () => chromium.connectOverCDP(`http://127.0.0.1:${PORT}`));
   const page = await until('the window', async () => browser.contexts()[0].pages().find((p) => p.url() === 'app://folio/'));
+  await page.waitForSelector('#toast', { state: 'attached' }); // (the window can be there before its page has been read that far)
   // every line it says, from the start: one soon takes the place of another
   await page.evaluate(() => {
     window.said = [];

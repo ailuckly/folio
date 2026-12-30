@@ -167,6 +167,12 @@ class App {
     this.haze = new Haze(r); // what is out of focus
     this.maxAniso = Math.min(8, r.capabilities.getMaxAnisotropy());
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); // (it comes back)
+    // (in the moment it goes, it answers null here, and three falls over it in the middle of a picture)
+    const gl = r.getContext();
+    for (const ask of ['getProgramInfoLog', 'getShaderInfoLog']) {
+      const was = gl[ask].bind(gl);
+      gl[ask] = (x) => was(x) || '';
+    }
     this.canvas.addEventListener('webglcontextrestored', () => this.repaint());
   }
 

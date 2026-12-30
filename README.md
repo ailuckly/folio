@@ -13,13 +13,13 @@
 [![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-4a4a55)](LICENSE)
 [![Pull requests welcome](https://img.shields.io/badge/PRs-welcome-5f6b3a)](#contributing)
 
-[Try it](https://ailuckly.github.io/folio/) · [Features](#features) · [Getting started](#getting-started) · [Development](#development) · [Contributing](#contributing) · [简体中文](README.zh-CN.md)
+[Try it](https://ailuckly.github.io/folio/) · [Download](https://github.com/ailuckly/folio/releases/latest) · [Features](#features) · [Getting started](#getting-started) · [Development](#development) · [Contributing](#contributing) · [简体中文](README.zh-CN.md)
 
 </div>
 
 ![A shelf of clothbound books on an oak plank, one of them facing you](docs/shelf.jpg)
 
-Folio turns the files you already have into books you can take off a shelf, open and leaf through. It runs entirely in the browser. There is no account and nothing to install, and your books stay on your device.
+Folio turns the files you already have into books you can take off a shelf, open and leaf through. It runs in the browser, with nothing to install, or as an app for Windows, macOS, Linux and Android. There is no account, and your books stay on your device.
 
 ## Features
 
@@ -104,6 +104,12 @@ On Windows and Linux, use `Ctrl` for `⌘`.
 
 </details>
 
+## Apps
+
+[Download the latest version](https://github.com/ailuckly/folio/releases/latest) for Windows, macOS 13 or later, Linux, or Android 8 or later. The apps open PDF, EPUB, TXT and Markdown files straight from the file manager. On an Android tablet you can also drag books in from a window beside it.
+
+The apps are not signed yet, so your system will warn you the first time; the release notes say what to do. An app has a library of its own. To move your books there from the browser, use **Settings → Backup**.
+
 ## Your books stay with you
 
 Books, notes and reading positions are kept in your browser's own storage (IndexedDB). None of it is uploaded, and the app works offline after the first visit. It goes online only for the catalogue: your search words and downloads then go to the libraries you search.
@@ -144,7 +150,9 @@ js/
   catalogue.js        the free libraries; wikisource.js
   ui*.js              the interface; lang.js and lang/ translate it
   type/               the typesetter: reads EPUB, TXT, Markdown and TEI, writes a PDF
-desktop/              the original project's desktop app (not built here)
+desktop/              the app for Windows, macOS and Linux (Electron)
+mobile/               the app for Android (Capacitor)
+releases/             release notes, and how a release is made
 ```
 
 ### Deployment

@@ -17,6 +17,11 @@ function penPressure(e) {
   return e.pointerType === 'pen' ? Math.max(0.02, e.pressure || 0) : null;
 }
 
+/** The other end of a pen, or the button on its side held down (2 and 32, as Pointer Events count them): it rubs out. */
+function rubs(e) {
+  return e.pointerType === 'pen' && !!(e.buttons & 34);
+}
+
 /** How high the Pencil stands over the page (radians, π/2 upright), or null when the device doesn't say. */
 function penTilt(e) {
   if (e.pointerType !== 'pen') return null;
@@ -172,7 +177,7 @@ export class Gestures {
       const hit = this.hitPage(e.clientX, e.clientY);
       if (hit) {
         const pen = e.pointerType === 'pen';
-        if (this.tool === 'eraser') {
+        if (this.tool === 'eraser' || rubs(e)) {
           if (!this.tapOnly) this.ink.eraseAt(hit.page, hit.u, hit.v);
           this.drawing = { mode: 'erase', leaf: hit.leaf, front: hit.front, pen, id: e.pointerId };
         } else if (this.followFrom(hit)) {

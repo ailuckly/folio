@@ -59,6 +59,15 @@ const handed = async () => {
 Folio.addListener('handed', handed);
 handed();
 
+// Dragged in from an app beside this one (split screen): onto the shelf, as on a computer.
+const drop = document.getElementById('drop');
+Folio.addListener('over', ({ on }) => (drop.hidden = !on));
+Folio.addListener('dropped', async ({ files }) => {
+  drop.hidden = true;
+  const all = await filesOf(files);
+  if (all.length) folio.addFiles(all);
+});
+
 folio.pickFolder = async () => {
   const { files } = await Folio.pickFolder();
   if (!files) return; // (thought better of)

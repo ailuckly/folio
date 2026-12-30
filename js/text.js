@@ -17,7 +17,7 @@ const WIDE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Bop
 const letters = (s) => s.replace(/[\u2e9f\u2ef3\u2f00-\u2fd5]/g, (c) => c.normalize('NFKC'));
 const folded = new Map();
 /** One character as it is compared: '' for what doesn't count. */
-function foldChar(c) {
+export function foldChar(c) {
   let f = folded.get(c);
   if (f !== undefined) return f;
   f = '';
@@ -31,6 +31,8 @@ function foldChar(c) {
   return f;
 }
 
+/** (for dict/folded.js) a line's end between two of these is no space, nor does it part a word */
+export { WIDE as HAN };
 /** A text as it is compared, and for each of its characters where it came from: { f, at }. */
 export function fold(s) {
   let f = '';
@@ -193,7 +195,7 @@ export async function readPage(doc, n, place = 0) {
       else if (x0 - L.px > 0.16 * Math.min(h, L.hy) && !/[\s\u00ad]$/.test(str) && !/^\s/.test(it.str)) add(' ', ox + L.px * sx, ox + x0 * sx);
     }
     if (!it.str.trim()) {
-      if (L && !/\u00ad$/.test(str)) add(it.str, ox + x0 * sx, ox + x1 * sx);
+      if (L && !/\u00ad$/.test(str.slice(-1))) add(it.str, ox + x0 * sx, ox + x1 * sx);
       if (it.hasEOL) close();
       continue;
     }
@@ -235,7 +237,7 @@ export async function readPage(doc, n, place = 0) {
   }
   close();
   page.cleanup();
-  if (!place) return { str };
+  if (!place) return { str, lines };
   // from each line to the one under it
   for (const l of lines) {
     let d = Infinity;
@@ -397,7 +399,7 @@ export function letterAt(t, u, v, slack = Infinity, keep = null) {
   return { line: best, i };
 }
 
-const HAN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30fc]/u;
+const HAN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30fc\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff]/u; // (and Thai, Lao, Burmese, Khmer)
 const REACH = 60; // letters either way that are looked at to tell Chinese words apart
 let words = null;
 

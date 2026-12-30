@@ -1,6 +1,8 @@
 package io.github.ailuckly.folio;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -10,6 +12,8 @@ import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.OpenableColumns;
 import android.util.Base64;
+import android.view.DragAndDropPermissions;
+import android.view.DragEvent;
 import android.view.View;
 import android.view.Window;
 import androidx.activity.result.ActivityResult;
@@ -75,6 +79,7 @@ public class FolioPlugin extends Plugin {
             return WindowInsetsCompat.CONSUMED;
         });
         around.requestApplyInsets();
+        getBridge().getWebView().setOnDragListener((view, event) -> dragged(event));
     }
 
     @PluginMethod
@@ -112,9 +117,51 @@ public class FolioPlugin extends Plugin {
             uris = new ArrayList<>(waiting);
             waiting.clear();
         }
-        JSArray files = new JSArray();
-        for (Uri uri : uris) files.put(new JSObject().put("uri", uri.toString()).put("name", nameOf(uri)));
-        call.resolve(new JSObject().put("files", files));
+        call.resolve(named(uris));
+    }
+
+    // ------------------------------------------------------------------ books dragged in from an app beside this one
+
+    /** What is being dragged is files, as far as one can tell before it is dropped. */
+    private boolean files = false;
+
+    /** What was dropped last may be read as long as this is kept. */
+    private DragAndDropPermissions lent;
+
+    private boolean dragged(DragEvent event) {
+        switch (event.getAction()) {
+            case DragEvent.ACTION_DRAG_STARTED:
+                ClipDescription what = event.getClipDescription();
+                files = event.getLocalState() == null && what != null && (what.hasMimeType("application/*") || what.hasMimeType("text/markdown"));
+                break;
+            case DragEvent.ACTION_DRAG_ENTERED:
+                if (files) notifyListeners("over", new JSObject().put("on", true));
+                break;
+            case DragEvent.ACTION_DRAG_EXITED:
+            case DragEvent.ACTION_DRAG_ENDED:
+                if (files) notifyListeners("over", new JSObject().put("on", false));
+                break;
+            case DragEvent.ACTION_DROP:
+                List<Uri> uris = new ArrayList<>();
+                ClipData clip = event.getClipData();
+                for (int i = 0; clip != null && i < clip.getItemCount(); i++) {
+                    Uri uri = clip.getItemAt(i).getUri();
+                    if (uri != null && ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) uris.add(uri);
+                }
+                if (uris.isEmpty()) break;
+                if (lent != null) lent.release();
+                lent = getActivity().requestDragAndDropPermissions(event);
+                getBridge().execute(() -> notifyListeners("dropped", named(uris)));
+                return true;
+        }
+        // (words dragged into a field are the page's own affair)
+        return files || getBridge().getWebView().onDragEvent(event);
+    }
+
+    private JSObject named(List<Uri> uris) {
+        JSArray all = new JSArray();
+        for (Uri uri : uris) all.put(new JSObject().put("uri", uri.toString()).put("name", nameOf(uri)));
+        return new JSObject().put("files", all);
     }
 
     /** Its name; with the ending its kind has, if it has none (some apps leave it out). */

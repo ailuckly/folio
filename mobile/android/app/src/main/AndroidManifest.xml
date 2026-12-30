@@ -10,7 +10,7 @@
         android:theme="@style/AppTheme">
 
         <activity
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density|touchscreen|layoutDirection|fontScale|colorMode|fontWeightAdjustment"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
@@ -48,6 +48,11 @@
                 <data android:mimeType="text/plain" />
                 <data android:mimeType="text/markdown" />
             </intent-filter>
+            <!-- (split screen, and windows on a tablet) -->
+            <layout
+                android:minWidth="320dp"
+                android:minHeight="320dp" />
+
         </activity>
 
     </application>

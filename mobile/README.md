@@ -6,7 +6,7 @@ changed for it.
 | File | What it does |
 | --- | --- |
 | `web.mjs` | Puts the website's files together with `phone.js` in `www` |
-| `phone.js` | Books from other apps, folders, saving, the back button, full screen, word of new versions |
+| `phone.js` | Books from other apps (opened, shared, dragged in), folders, saving, the back button, full screen, word of new versions |
 | `android/…/FolioPlugin.java` | The Android half of that |
 | `old.html` | Shown where Android's WebView is too old (before 111) |
 

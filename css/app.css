@@ -2300,17 +2300,34 @@ body[data-mode='reading'] #empty {
     flex-direction: column;
   }
 }
-/* (the narrowest phones: with a book open there are eight buttons up there, and nine below) */
-@media (max-width: 380px) {
-  body[data-mode='reading'] #bar .ib {
-    min-width: 39px;
+/* (the narrower phones: with a book open there are nine buttons up there, which share the width) */
+@media (max-width: 400px) {
+  body[data-mode='reading'] #bar {
+    padding-left: calc(var(--l) + 8px);
+    padding-right: calc(var(--r) + 8px);
   }
+  body[data-mode='reading'] #bar .ib {
+    min-width: calc((100vw - var(--l) - var(--r) - 22px) / 9);
+  }
+}
+/* (and nine below) */
+@media (max-width: 380px) {
   .tray-tools button {
     width: 29px;
   }
   #tray :is(#rb-undo, #rb-redo, #rb-note, #rb-bookmark) {
     width: 33px;
     min-width: 33px;
+  }
+}
+/* (a narrow window beside another app) */
+@media (max-width: 349px) {
+  .tray-tools button {
+    width: 26px;
+  }
+  #tray :is(#rb-undo, #rb-redo, #rb-note, #rb-bookmark) {
+    width: 29px;
+    min-width: 29px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -19,8 +19,8 @@ def notes(version, repo, test_key=False):
 | --- | --- |
 | Windows 安装版 installer | {link('windows-x64.exe')} |
 | Windows 免安装版 portable | {link('windows-x64-portable.exe')} |
-| Mac，M1 及更新的芯片 Apple silicon | {link('mac-arm64.dmg')} |
-| Mac，Intel 芯片 Intel | {link('mac-x64.dmg')} |
+| Mac，M1 及更新的芯片，macOS 13 或更新 Apple silicon, macOS 13 or later | {link('mac-arm64.dmg')} |
+| Mac，Intel 芯片，macOS 13 或更新 Intel, macOS 13 or later | {link('mac-x64.dmg')} |
 | 安卓 8 或更新 Android 8 or later | {link('android.apk')} |
 | Linux | {link('linux-x86_64.AppImage')} |
 | Debian, Ubuntu | {link('linux-amd64.deb')} |

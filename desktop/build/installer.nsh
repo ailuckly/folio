@@ -35,4 +35,20 @@
   !insertmacro folioWithdraw "md"
   DeleteRegKey SHELL_CONTEXT "Software\Classes\Ailuckly.Folio.Book"
   !insertmacro folioTell
+
+  ; A file that something holds for a moment (a virus scanner looking at a new program, say) would be left behind: tried again
+  ; for up to ten seconds. (An update moves the files away in its own manner, and puts them back if it can't.)
+  ${ifNot} ${isUpdated}
+    Push $R1
+    SetOutPath $TEMP
+    ${For} $R1 1 40
+      ClearErrors
+      RMDir /r $INSTDIR
+      ${ifNot} ${Errors}
+        ${Break}
+      ${endIf}
+      Sleep 250
+    ${Next}
+    Pop $R1
+  ${endIf}
 !macroend

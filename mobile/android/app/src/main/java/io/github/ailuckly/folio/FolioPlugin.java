@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.OpenableColumns;
@@ -25,22 +26,29 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** What the page can't do by itself on a phone (its other half is phone.js). */
-@CapacitorPlugin(name = "Folio")
+@CapacitorPlugin(name = "Folio", permissions = @Permission(alias = "home", strings = { "android.permission.ACCESS_LOCAL_NETWORK" }))
 public class FolioPlugin extends Plugin {
 
     private static final int DEEP = 12; // folders in folders
@@ -62,6 +70,8 @@ public class FolioPlugin extends Plugin {
 
     @Override
     public void load() {
+        File[] left = reached("").listFiles();
+        if (left != null) for (File f : left) f.delete();
         // The page is drawn under the bars, and keeps its buttons clear of them itself (--t and so on in app.css). Only the
         // keyboard takes room away from it. (Capacitor's own ways leave strips in another colour, or need a newer WebView.)
         View around = (View) getBridge().getWebView().getParent();
@@ -304,6 +314,71 @@ public class FolioPlugin extends Plugin {
         } catch (IOException | RuntimeException e) {
             call.reject(e.getMessage(), e);
         }
+    }
+
+    // ------------------------------------------------------------------ libraries of your own
+
+    private final ExecutorService reaching = Executors.newCachedThreadPool();
+
+    /** Those that are being fetched. */
+    private final Set<String> wanted = ConcurrentHashMap.newKeySet();
+
+    private File reached(String id) {
+        File dir = new File(getContext().getCacheDir(), "reached");
+        dir.mkdirs();
+        return id.isEmpty() ? dir : new File(dir, id.replaceAll("[^\\w-]", ""));
+    }
+
+    /** From Android 17 on, what is in the network at home has to be allowed. */
+    private boolean barred(String url) {
+        return Build.VERSION.SDK_INT >= 37 && getPermissionState("home") != PermissionState.GRANTED && Reach.atHome(url);
+    }
+
+    /** May it go there? Asks you, if it has to. */
+    @PluginMethod
+    public void allow(PluginCall call) {
+        reaching.execute(() -> {
+            if (barred(call.getString("url", ""))) getActivity().runOnUiThread(() -> requestPermissionForAlias("home", call, "allowed"));
+            else call.resolve(new JSObject().put("ok", true));
+        });
+    }
+
+    @PermissionCallback
+    private void allowed(PluginCall call) {
+        call.resolve(new JSObject().put("ok", getPermissionState("home") == PermissionState.GRANTED));
+    }
+
+    /** What is at an address → a file the page can fetch, until it says it has it. */
+    @PluginMethod
+    public void reach(PluginCall call) {
+        wanted.add(call.getString("id", ""));
+        reaching.execute(() -> {
+            if (barred(call.getString("url", ""))) call.resolve(new JSObject().put("lost", "home"));
+            else fetch(call);
+        });
+    }
+
+    private void fetch(PluginCall call) {
+        String id = call.getString("id", "");
+        File into = reached(id);
+        try {
+            Reach.Answer a = Reach.get(call.getString("url", ""), call.getString("auth"), into, () -> !wanted.contains(id), (have, of) ->
+                notifyListeners("reached", new JSObject().put("id", id).put("have", have).put("of", of))
+            );
+            call.resolve(new JSObject().put("status", a.status).put("type", a.type).put("at", a.at).put("file", into.getAbsolutePath()));
+        } catch (IOException | RuntimeException e) {
+            into.delete();
+            call.resolve(new JSObject().put("lost", "1"));
+        }
+    }
+
+    /** The page has it, or wants it no longer. */
+    @PluginMethod
+    public void leave(PluginCall call) {
+        String id = call.getString("id", "");
+        wanted.remove(id);
+        if (!id.isEmpty()) reached(id).delete();
+        call.resolve();
     }
 
     // ------------------------------------------------------------------ the rest

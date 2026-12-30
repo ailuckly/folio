@@ -49,6 +49,8 @@ EPUB、TXT 和 Markdown 会排成一本真正的书，有扉页、目录、页�
 
 点 **＋ → 免费书库**，可以搜索古腾堡计划、互联网档案馆、Standard Ebooks、维基文库、Perseus 等八个书库，选中的书直接放上书架。
 
+还可以在那里或设置里**添加自己的书库**：Calibre、Calibre-Web、Kavita、Komga 的 OPDS 地址，GitHub 仓库，或者网站上的文件夹。网页版只能读允许网页访问的书库，例如 GitHub；安装版从 1.1 起都能读，包括家里电脑上的书库。
+
 ### 布置一间书房
 
 ![油灯下正在翻动的一页](docs/night.jpg)
@@ -112,7 +114,7 @@ EPUB、TXT 和 Markdown 会排成一本真正的书，有扉页、目录、页�
 
 ## 书只在你手里
 
-书、笔记和阅读位置都存在浏览器自己的存储里（IndexedDB）。这些内容都不会上传，打开过一次之后断网也能用。只有用免费书库时才联网：搜索词和下载请求会发给对应的书库。
+书、笔记和阅读位置都存在浏览器自己的存储里（IndexedDB）。这些内容都不会上传，打开过一次之后断网也能用。只有用免费书库或自己添加的书库时才联网：搜索词和下载请求会发给对应的书库。
 
 这也意味着别处没有副本：清除网站数据，书架就没了，设备之间也不会同步。**设置 → 备份**可以把全部内容存成一个 ZIP，在另一台设备上恢复。
 
@@ -147,7 +149,7 @@ js/
   lights.js           灯光；lightfield.js 计算光怎样落在书页上
   ink.js              钢笔、铅笔、荧光笔；notes.js、markers.js
   library.js          导入导出；store.js、backup.js
-  catalogue.js        免费书库；wikisource.js
+  catalogue.js        免费书库；wikisource.js、ownlib.js（自己的书库）
   ui*.js              界面；lang.js 和 lang/ 负责翻译
   type/               排版引擎：读 EPUB、TXT、Markdown 和 TEI，写出 PDF
 desktop/              Windows、macOS、Linux 安装版（Electron）

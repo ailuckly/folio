@@ -11,7 +11,7 @@ import { carry, setAlike } from './textbook.js';
 import { unzip, zip } from './zip.js';
 
 const VERSION = 1;
-const NOT_KEPT = /^folio\.(hint\.|test)/;
+const NOT_KEPT = /^folio\.(hint\.|test|libkeys)/; // (nor the passwords of your own libraries)
 
 /** → a File. `step(i, n, title)` as it goes. */
 export async function makeBackup(metas, step = () => {}) {

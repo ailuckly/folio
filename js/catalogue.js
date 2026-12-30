@@ -3,12 +3,14 @@
 //   lists of its own (js/find: nothing leaves the device)                  Project Gutenberg, Standard Ebooks, Perseus and
 //                                                                          First1KGreek, The Greek Library, Eulogikon,
 //                                                                          Idealism Edition
-//   asked while you type                                                   the Internet Archive's scans, Wikisource
+//   asked while you type                                                   the Internet Archive's scans, Wikisource,
+//                                                                          and libraries of your own (ownlib.js)
 //
 // A page may only read from sites that allow it (CORS). gutenberg.org doesn't: its books come from the Internet Archive's
 // copies, or from GitHub's (GITenberg); the Archive's own files by its address for that, archive.org/cors.
 
 import { pointed, read } from './find/texts.js';
+import { drain, fetchOwn, look as lookOwn, ownLibraries, searchOwn as askOwn } from './ownlib.js';
 import { zip } from './zip.js';
 import { wikiBook, wikiSearch } from './wikisource.js';
 
@@ -22,6 +24,9 @@ export const LIBRARIES = [
   { key: 'greeklibrary', name: 'The Greek Library' },
   { key: 'eulogikon', name: 'Eulogikon' },
 ];
+
+/** Yours first, then the free ones. */
+export const libraries = () => [...ownLibraries(), ...LIBRARIES];
 
 // ------------------------------------------------------------------ searching
 /** In the lists that came with the app (find/texts.js says what may be asked, and what comes back). */
@@ -55,6 +60,10 @@ export async function searchArchive({ words, lang, from = 0, many = 25, signal }
   };
 }
 export const searchWiki = wikiSearch;
+const told = (r) => ({ ...r, rows: r.rows.map((x) => (x.lang ? { ...x, lang: codeOf(x.lang) } : x)) });
+/** In one of your own: what is at a place there, and what has these words. */
+export const look = async (lib, at, signal) => told(await lookOwn(lib, at, signal));
+export const searchOwn = async (lib, o) => told(await askOwn(lib, o));
 
 // ------------------------------------------------------------------ fetching
 async function json(url, signal) {
@@ -63,22 +72,10 @@ async function json(url, signal) {
   return r.json();
 }
 /** A file, piece by piece: → Blob. step(share of it that is here) */
-async function take(url, { step = () => {}, size = 0, signal, type = '' } = {}) {
+async function take(url, { signal, ...o } = {}) {
   const r = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (!r.ok) throw Object.assign(new Error(`${r.status}`), { status: r.status });
-  const total = size || (r.headers.get('content-encoding') ? 0 : +r.headers.get('content-length')) || 0;
-  if (!r.body || !r.body.getReader) return new Blob([await r.arrayBuffer()], { type });
-  const from = r.body.getReader();
-  const parts = [];
-  let n = 0;
-  for (;;) {
-    const { done, value } = await from.read();
-    if (done) break;
-    parts.push(value);
-    n += value.length;
-    step(total ? Math.min(0.99, n / total) : 1 - 1 / (1 + n / 4e5));
-  }
-  return new Blob(parts, { type });
+  return drain(r, o);
 }
 const pause = (ms) => new Promise((x) => setTimeout(x, ms));
 /** The first of these files that is there: on GitHub, or (it is busy now and then) from its mirror. at: 'owner/repo@branch' */
@@ -184,6 +181,6 @@ const FETCH = {
 };
 
 /** What a row stands for → a File, as if you had chosen it yourself. */
-export const fetchRow = (row, { step = () => {}, signal } = {}) => FETCH[row.lib](row, { step, signal });
+export const fetchRow = async (row, { step = () => {}, signal } = {}) => (row.lib.startsWith('own:') ? new File([await fetchOwn(row, { step, signal })], nameFor(row, row.ext)) : FETCH[row.lib](row, { step, signal }));
 /** How a book on the shelf says where it came from. */
 export const sourceOf = (row) => `${row.lib}:${row.key}`;

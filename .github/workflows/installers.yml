@@ -157,7 +157,7 @@ jobs:
             echo 'test_key=true' >> "$GITHUB_OUTPUT"
             echo '::warning::No release key: the Android app is signed with a test key (mobile/README.md)'
           fi
-          cd android && ./gradlew --console=plain assembleRelease "-PfolioVersion=$VERSION"
+          cd android && ./gradlew --console=plain testReleaseUnitTest assembleRelease "-PfolioVersion=$VERSION"
           rm -f "$RUNNER_TEMP/folio.jks"
           mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Folio-$VERSION-android.apk"
         env:

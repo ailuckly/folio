@@ -9,6 +9,12 @@ const path = require('node:path');
 const { Readable } = require('node:stream');
 const { fileURLToPath } = require('node:url');
 const updates = require('./updates.cjs');
+const tr = require('./words.cjs');
+
+// The original project's app is called Folio as well. This one keeps its library, and itself, apart from that. (Never change it: the
+// library is found by it. A test says itself where.)
+if (!app.commandLine.hasSwitch('user-data-dir')) app.setPath('userData', path.join(app.getPath('appData'), 'io.github.ailuckly.folio'));
+app.setAppUserModelId('io.github.ailuckly.folio');
 
 // Everyone's library is stored under this origin. Changing it would leave every book behind.
 const ORIGIN = 'app://folio';
@@ -244,13 +250,16 @@ app.on('web-contents-created', (_, contents) => {
 
 function makeMenu() {
   const add = () => win && win.webContents.executeJavaScript('window.folio && folio.pickFiles()', true).catch(() => {});
+  const line = { type: 'separator' };
+  const item = (role, label) => ({ role, label: tr(label) });
+  const site = (label, url) => ({ label: tr(label), click: () => shell.openExternal(url) });
   return Menu.buildFromTemplate([
-    ...(MAC ? [{ role: 'appMenu' }] : []),
-    { label: 'File', submenu: [{ label: 'Add Books…', accelerator: 'CmdOrCtrl+O', click: add }, { type: 'separator' }, { role: MAC ? 'close' : 'quit' }] },
-    { role: 'editMenu' },
-    { label: 'View', submenu: [{ role: 'togglefullscreen' }, { type: 'separator' }, { role: 'toggleDevTools' }] },
-    { role: 'windowMenu' },
-    { role: 'help', submenu: [...updates.menu(() => win), { type: 'separator' }, { label: 'Folio on GitHub', click: () => shell.openExternal('https://github.com/proclus381/folio') }] },
+    ...(MAC ? [{ role: 'appMenu', label: 'Folio', submenu: [item('about', 'About Folio'), line, item('services', 'Services'), line, item('hide', 'Hide Folio'), item('hideOthers', 'Hide Others'), item('unhide', 'Show All'), line, item('quit', 'Quit Folio')] }] : []),
+    { label: tr('File'), submenu: [{ label: tr('Add Books…'), accelerator: 'CmdOrCtrl+O', click: add }, line, MAC ? item('close', 'Close') : item('quit', 'Quit')] },
+    { role: 'editMenu', label: tr('Edit'), submenu: [item('undo', 'Undo'), item('redo', 'Redo'), line, item('cut', 'Cut'), item('copy', 'Copy'), item('paste', 'Paste'), item('selectAll', 'Select All')] },
+    { label: tr('View'), submenu: [item('togglefullscreen', 'Full Screen'), line, item('toggleDevTools', 'Developer Tools')] },
+    { role: 'windowMenu', label: tr('Window'), submenu: [item('minimize', 'Minimize'), ...(MAC ? [item('zoom', 'Zoom')] : []), item('close', 'Close')] },
+    { role: 'help', label: tr('Help'), submenu: [...updates.menu(() => win), line, site('Folio on GitHub', 'https://github.com/ailuckly/folio'), site('The original project', 'https://github.com/proclus381/folio')] },
   ]);
 }
 

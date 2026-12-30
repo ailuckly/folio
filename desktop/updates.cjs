@@ -5,9 +5,11 @@
 const { app, dialog, shell } = require('electron');
 const { readFileSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
+const tr = require('./words.cjs');
 
-const RELEASES = 'https://github.com/proclus381/folio/releases';
-const BY_ITSELF = process.platform === 'win32' || !!process.env.APPIMAGE;
+const RELEASES = 'https://github.com/ailuckly/folio/releases';
+const PORTABLE = !!process.env.PORTABLE_EXECUTABLE_FILE; // (one file without an installer: it is changed by hand)
+const BY_ITSELF = (process.platform === 'win32' && !PORTABLE) || !!process.env.APPIMAGE;
 const DAY = 24 * 60 * 60 * 1000;
 
 const file = () => path.join(app.getPath('userData'), 'updates.json');
@@ -52,28 +54,28 @@ async function check(window, asked = false) {
     const all = { type: 'info', title: 'Folio', ...options };
     return window() ? dialog.showMessageBox(window(), all) : dialog.showMessageBox(all);
   };
-  if (!app.isPackaged) return void (asked && box({ message: 'Only the installed app looks for updates.' }));
-  if (ready) return void (asked && box({ message: `Folio ${ready} is ready.`, detail: 'It will be there the next time you open Folio.' }));
-  if (busy) return void (asked && box({ message: 'Folio is already looking for an update.' }));
+  if (!app.isPackaged) return void (asked && box({ message: tr('Only the installed app looks for updates.') }));
+  if (ready) return void (asked && box({ message: tr('Folio {0} is ready.', ready), detail: tr('It will be there the next time you open Folio.') }));
+  if (busy) return void (asked && box({ message: tr('Folio is already looking for an update.') }));
   busy = true;
   try {
     const found = await start().checkForUpdates();
-    if (!found || !found.isUpdateAvailable) return void (asked && (await box({ message: `Folio ${app.getVersion()} is the newest version.` })));
+    if (!found || !found.isUpdateAvailable) return void (asked && (await box({ message: tr('Folio {0} is the newest version.', app.getVersion()) })));
     const { version } = found.updateInfo;
     if (BY_ITSELF) {
-      if (asked) say(`Fetching Folio ${version}…`);
+      if (asked) say(tr('Fetching Folio {0}…', version));
       await updater.downloadUpdate();
       ready = version;
-      say(`Folio ${version} is ready: it will be there the next time you open Folio`);
+      say(tr('Folio {0} is ready: it will be there the next time you open Folio', version));
       return;
     }
     if (!asked && settings().told === version) return;
     settings({ told: version });
-    const { response } = await box({ message: `Folio ${version} is available.`, detail: `You have ${app.getVersion()}. Your library stays as it is.`, buttons: ['Download', 'Later'], defaultId: 0, cancelId: 1 });
+    const { response } = await box({ message: tr('Folio {0} is available.', version), detail: tr('You have {0}. Your library stays as it is.', app.getVersion()), buttons: [tr('Download'), tr('Later')], defaultId: 0, cancelId: 1 });
     if (response === 0) shell.openExternal(`${RELEASES}/latest`);
   } catch (err) {
     console.error('updates', err.message);
-    if (asked) await box({ type: 'warning', message: 'Folio couldn’t get the update.', detail: 'Are you connected to the internet? You can also find the newest version on GitHub.' });
+    if (asked) await box({ type: 'warning', message: tr('Folio couldn’t get the update.'), detail: tr('Are you connected to the internet? You can also find the newest version on GitHub.') });
   } finally {
     busy = false;
   }
@@ -88,8 +90,8 @@ function watch(window, tell) {
 }
 
 const menu = (window) => [
-  { label: 'Check for Updates…', click: () => check(window, true) },
-  { label: 'Update Automatically', type: 'checkbox', checked: !settings().off, click: (item) => settings({ off: !item.checked }) },
+  { label: tr('Check for Updates…'), click: () => check(window, true) },
+  { label: tr('Update Automatically'), type: 'checkbox', checked: !settings().off, click: (item) => settings({ off: !item.checked }) },
 ];
 
 module.exports = { watch, menu };

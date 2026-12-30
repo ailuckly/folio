@@ -1,0 +1,19 @@
+{
+  "name": "folio-android",
+  "version": "0.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "description": "Folio as an app for Android: the files the website serves, and what a phone needs besides.",
+  "scripts": {
+    "web": "node web.mjs",
+    "sync": "node web.mjs && cap sync android",
+    "apk": "npm run sync && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

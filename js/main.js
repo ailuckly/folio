@@ -2,6 +2,10 @@
 
 import * as THREE from 'three';
 import { Shelf, SHELF_Z } from './shelf.js';
+import { Bookcase } from './bookcase.js';
+import { Haze } from './haze.js';
+import { Table } from './table.js';
+import { Lexicon } from './lexicon.js';
 import { Reader } from './reader.js';
 import { Lighting } from './lighting.js';
 import { Palette, WALLS } from './palette.js';
@@ -16,7 +20,8 @@ import { UI } from './ui.js';
 import { Loupe } from './loupe.js';
 import * as store from './store.js';
 import { makeBackup, openBackup, restoreBackup } from './backup.js';
-import { importFiles, exportAnnotated, folderShelves, filesFromDrop } from './library.js';
+import { importFiles, exportAnnotated, folderFiles, filesFromDrop } from './library.js';
+import { bare, destine, partsOf, rename, tidy, within } from './places.js';
 import { fromFor, fromOf, pagesFor, realPage, relay } from './leaves.js';
 import { turnAround } from './turned.js';
 import { canvasToBlob, openPdf, turnedDoc, renderPageToCanvas, samplePages, TONE_V } from './pdfdoc.js';
@@ -100,7 +105,6 @@ class App {
     this.sort = ORDERS.some((o) => o.key === pref('sort', 'added')) ? pref('sort', 'added') : 'added';
     this.group = GROUPS.some((g) => g.key === pref('group', 'none')) ? pref('group', 'none') : 'none';
     this.reverse = pref('reverse', '0') === '1';
-    this.plank = pref('plank', 'none');
     this.shelves = loadShelves();
     this.marks = new Map();
     this.libraryPaper = loadLibraryPaper(); // the paper of every book that hasn't one of its own
@@ -129,16 +133,19 @@ class App {
 
     this.initRenderer();
     this.initScene();
+    this.table = new Table(this);
+    this.table.set(pref('plank', 'none'), this.theme === 'dark');
     this.ui = new UI(this);
     this.shelf = new Shelf(this);
+    this.bookcase = new Bookcase(this);
     this.reader = new Reader(this);
     this.lighting = new Lighting(this);
+    this.lexicon = new Lexicon(this);
     this.magnifier = new Loupe();
     this.shelf.onSelect = (e) => this.onSelect(e);
     this.setTheme(null, true);
     this.ui.setSortLabel(this.arrangeLabel());
     this.shelf.onRowChange = (row) => this.onRowChange(row);
-    this.shelf.setPlank(this.plank, this.theme === 'dark');
     this.resize();
     this.bindInput();
     await this.loadLibrary();
@@ -157,6 +164,7 @@ class App {
     r.setClearColor(0x000000, 0);
     r.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer = r;
+    this.haze = new Haze(r); // what is out of focus
     this.maxAniso = Math.min(8, r.capabilities.getMaxAnisotropy());
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault()); // (it comes back)
     this.canvas.addEventListener('webglcontextrestored', () => this.repaint());
@@ -172,6 +180,7 @@ class App {
     this.lighting.beams.restore();
     this.stage.stale = true;
     this.reader.repaint();
+    this.lexicon.repaint();
     this.invalidate();
   }
 
@@ -193,7 +202,11 @@ class App {
     const redraw = () => this.invalidate();
     // (a paper's picture loads when a book opens, or once you rest on a book on the shelf: onSelect)
     const paper = new PaperMaps(this.renderer, { aniso: this.maxAniso, changed: redraw, relief: reliefOf });
-    loadBindings(this.renderer, redraw); // cloth and leather
+    // cloth and leather
+    loadBindings(this.renderer, () => {
+      this.table.refresh();
+      redraw();
+    });
     this.shared = { paper, edges: edgesPicture(this.maxAniso, redraw) };
   }
 
@@ -228,11 +241,13 @@ class App {
     this.cameraBase.set(0, yOff, SHELF_Z + dist);
     this.camera.position.copy(this.cameraBase);
     this.camera.updateProjectionMatrix();
-    if (this.stage) this.stage.stale = true;
+    this.stage.stale = true;
     this.magnifier && this.magnifier.setSize(w, h, this.renderer.getPixelRatio(), this.renderer.capabilities.maxTextureSize);
     this.titles.layout();
     if (this.reader) this.reader.resize();
-    if (this.ui) this.ui.placePop();
+    if (this.lexicon) this.lexicon.resize();
+    if (this.bookcase) this.bookcase.resize();
+    if (this.ui) this.ui.placePop(), this.ui.syncName();
     this.invalidate();
   }
 
@@ -243,6 +258,7 @@ class App {
 
   invalidate() {
     this.dirty = Math.max(this.dirty, 2);
+    this.stirred = true;
   }
 
   // ================================================================= library
@@ -270,6 +286,7 @@ class App {
     this.ui.setCount(this.metas.length);
     this.invalidate();
     this.backfillPaperTone();
+    setTimeout(() => this.plainCovers().catch((err) => console.warn('covers', err)), 2500);
   }
 
   /**
@@ -463,7 +480,9 @@ class App {
   arrange(selectId = null, { animate = false } = {}) {
     const L = arrangeLayout(this.metas, { group: this.group, order: this.sort, reverse: this.reverse, shelves: this.shelves, marks: this.marks });
     this.shelf.setLayout(L, selectId, { animate });
-    this.titles.set(this.shelf.entries.map((e) => e.meta));
+    this.titles.layout();
+    this.sayTitles();
+    this.bookcase.stale();
     this.ui.setSortLabel(this.arrangeLabel());
   }
 
@@ -473,13 +492,9 @@ class App {
     return `${g.title} · ${o.short}${this.reverse ? ' ↓' : ''}`;
   }
 
-  /** Change how the books stand: { group, order, reverse, plank }. The books glide to their new places. */
+  /** Change how the books stand: { group, order, reverse }, and on which table. The books glide to their new places. */
   async setArrangement(patch) {
-    if (patch.plank) {
-      this.plank = patch.plank;
-      setPref('plank', this.plank);
-      this.shelf.setPlank(this.plank, this.theme === 'dark');
-    }
+    if (patch.table) this.setTable(patch.table);
     if (patch.group) {
       this.group = patch.group;
       setPref('group', this.group);
@@ -597,7 +612,6 @@ class App {
     else {
       const cur = this.currentMeta();
       this.arrange(cur && cur.id);
-      this.titles.set(this.shelf.entries.map((e) => e.meta));
       this.invalidate();
     }
   }
@@ -699,7 +713,7 @@ class App {
 
   // ---------------------------------------------------------------- your shelves
   createShelf(name) {
-    const s = { id: newShelfId(), name: (name || '').trim().slice(0, 40) || tr('New shelf') };
+    const s = { id: newShelfId(), name: (name || '').trim() || tr('New shelf') };
     this.shelves.push(s);
     saveShelves(this.shelves);
     this.relayout(null, true);
@@ -708,7 +722,7 @@ class App {
 
   renameShelf(id, name) {
     const s = this.shelves.find((x) => x.id === id);
-    const n = (name || '').trim().slice(0, 40);
+    const n = (name || '').trim();
     if (!s || !n) return;
     s.name = n;
     saveShelves(this.shelves);
@@ -744,8 +758,7 @@ class App {
   async shelve(metas, shelfId) {
     const s = this.shelves.find((x) => x.id === shelfId);
     for (const m of metas) {
-      if ((m.shelf || null) !== (s ? s.id : null)) m.section = null;
-      m.shelf = s ? s.id : null;
+      m.shelf = s ? s.id : null; // (its folders stay with it: it may come back)
       m.shelfName = s ? s.name : null;
     }
     await store.putBooks(metas);
@@ -755,31 +768,35 @@ class App {
   /** Put a book on one of your shelves (null: on none). One shelf per book. */
   async setBookShelf(meta, shelfId, section = null) {
     const s = this.shelves.find((x) => x.id === shelfId);
-    // sections belong to a shelf: a book changing shelves leaves its section behind
-    if ((meta.shelf || null) !== (s ? s.id : null) || section != null) meta.section = s && section ? section : null;
+    if (section != null) meta.section = tidy(section); // (else its folders stay with it: it may come back)
     meta.shelf = s ? s.id : null;
     meta.shelfName = s ? s.name : null;
     await store.putBook(meta);
     this.relayout(meta.id);
   }
 
-  /** A book's section on its shelf ('' or null: none). */
+  /** A book's section on its shelf ('' or null: none), "Franks / Campaign". */
   async setBookSection(meta, name) {
-    const v = (name || '').trim().slice(0, 60) || null;
+    const v = tidy(name);
     if ((meta.section || null) === v) return;
-    meta.section = meta.shelf ? v : null;
+    meta.section = v;
     await store.putBook(meta);
     this.relayout(meta.id);
   }
 
-  /** Rename a section of a shelf (every book in it); an empty name dissolves it. */
-  async renameSection(shelfId, from, to) {
-    const v = (to || '').trim().slice(0, 60) || null;
-    const books = this.metas.filter((m) => m.shelf === shelfId && m.section === from);
-    if (!books.length || v === from) return;
-    for (const m of books) m.section = v;
-    await store.putBooks(books);
-    this.relayout();
+  /** A folder of a shelf gets another name, with all that is in it; none: what is in it goes up into the one it lies in. */
+  async renameFolder(shelfId, path, name) {
+    const { changes, into } = rename(this.metas, shelfId, path, name);
+    if (!changes.length) return;
+    const was = changes.map(([m]) => [m, m.section]);
+    const put = async (all) => {
+      for (const [m, v] of all) m.section = v;
+      await store.putBooks(all.map(([m]) => m));
+      this.relayout();
+    };
+    await put(changes);
+    // (two that become one, or one that is gone, could not be told apart again)
+    if (into || !partsOf(name).length) this.ui.undoable(`${ICON.shelf}<b>${changes.length}</b>`, tr('One folder now: {0}', changes.length), () => put(was));
   }
 
   /** Re-stand the books after a change, keeping the face-out book (or `selectId`). */
@@ -794,9 +811,32 @@ class App {
     this.invalidate();
   }
 
-  onRowChange(row) {
-    this.titles.set(row.entries.map((e) => e.meta));
-    this.ui.setShelfName && this.ui.setShelfName(this.shelf.mode === 'case' ? row.label : null);
+  onRowChange() {
+    this.sayTitles();
+    this.sayPlace();
+  }
+  /** The line of titles over the table. (Over the bookcase it names the folders: bookcase.js.) */
+  sayTitles() {
+    if (!this.bookcase.on) this.titles.set(this.shelf.entries.map((e) => e.meta));
+  }
+  /** Over the shelf: which it is, and the folders the book in front stands in. */
+  sayPlace(entry = this.shelf.entries[this.shelf.selected]) {
+    if (this.bookcase.open) return this.ui.setShelfName(this.bookcase.way);
+    const { row, mode } = this.shelf;
+    this.ui.setShelfName && this.ui.setShelfName(mode === 'case' ? [row.label, ...partsOf(entry && row.shelfId && entry.meta.section).map(bare)] : null);
+  }
+  /** To a folder of a shelf: its first book comes to the front. */
+  goToFolder(shelfId, path) {
+    if (this.reader.isOpen) return;
+    if (this.group !== 'shelves') {
+      this.group = 'shelves';
+      setPref('group', this.group);
+      this.ui.setSortLabel(this.arrangeLabel());
+      this.arrange(null);
+    }
+    const row = this.shelf.rows.find((r) => r.shelfId === shelfId);
+    const e = row && row.entries.find((x) => within(partsOf(x.meta.section), path));
+    if (e) this.selectBook(e.meta.id);
   }
 
   sortedMetas() {
@@ -811,6 +851,7 @@ class App {
 
   onSelect(entry) {
     if (this.peek && this.peek.where === 'shelf' && this.peek.entry !== entry) this.clearPeek();
+    this.sayPlace(entry);
     // its paper's maps, ready by the time it opens: once you've rested on it a moment (not for every book scrolled
     // past, nor at launch)
     clearTimeout(this.paperPrepT);
@@ -825,7 +866,7 @@ class App {
   /** The theme's colours, or a book's ('color'). */
   setTheme(look, now = false) {
     // (dark pages want a dark room: while you read, the wall and the bars are black too, unless you choose another then)
-    const reading = this.reader && this.reader.isOpen && this.reader.phase !== 'closing';
+    const reading = this.reader && this.atTable;
     const theme = reading && this.lighting.dark && !this.ownWall ? 'dark' : this.theme;
     this.ui.setTheme(theme);
     this.palette.set(theme, look, now);
@@ -838,7 +879,14 @@ class App {
     this.ownWall = this.reader.isOpen;
     setPref('theme', theme);
     this.reTheme();
-    this.shelf.setPlank(this.plank, this.theme === 'dark');
+    this.setTable();
+  }
+
+  /** The table they stand on (table.js); its paint goes with the wall, and the bookcase is made of the same wood. */
+  setTable(style = this.table.style) {
+    if (style !== this.table.style) setPref('plank', style);
+    this.table.set(style, this.theme === 'dark');
+    this.bookcase.stale();
   }
 
   /** A book has been opened or shut, or its pages turned dark or light. */
@@ -849,11 +897,12 @@ class App {
 
   selectBook(id) {
     if (this.reader.isOpen) return;
-    this.shelf.selectById(id);
+    if (this.bookcase.on) this.bookcase.toTable(id);
+    else this.shelf.selectById(id);
   }
 
   openSelected() {
-    if (this.reader.isOpen || !this.shelf.entries.length) return;
+    if (this.reader.isOpen || !this.shelf.entries.length || this.bookcase.on) return;
     const i = this.shelf.front;
     const e = this.shelf.entries[i];
     if (!e) return;
@@ -876,6 +925,7 @@ class App {
         return;
       }
       this.pending = { id, page };
+      this.lexicon.drop();
       this.reader.close();
       return;
     }
@@ -916,7 +966,8 @@ class App {
     await store.putBook(meta);
     if (retexture) {
       this.shelf.refreshEntry(meta);
-      this.titles.set(this.shelf.entries.map((e) => e.meta));
+      this.sayTitles();
+      this.bookcase.stale();
       if (this.reader.isOpen && this.reader.meta.id === meta.id) this.reader.applyPaper(); // (its boards and endpapers, as it lies open)
     }
     this.invalidate();
@@ -938,6 +989,7 @@ class App {
     if (patch.coverMode) {
       if (meta.coverV !== COVER_V && meta.cut !== 1) delete meta.cut; // (a page of print, perhaps: to be looked at)
       meta.coverV = COVER_V;
+      meta.coverSeen = 1;
       this.recover(meta);
     }
     this.updateMeta(meta, { retexture: true });
@@ -970,6 +1022,40 @@ class App {
     await store.putOwnCover(meta.id, await canvasToBlob(c, 'image/jpeg', 0.9));
     c.width = c.height = 1;
     this.setLook(meta, { coverMode: 'own', cloth, ink, accent });
+  }
+
+  /**
+   * EPUBs that have been here since before a free library's made-up picture was no longer taken for a cover (epub.js: plain): they
+   * get a stamped board like the new ones, once. The picture can still be had in Details, and what you choose there stays.
+   */
+  async plainCovers() {
+    for (const { id } of this.metas.filter((x) => x.text && !x.coverSeen)) {
+      while (this.reader.active) await new Promise((r) => setTimeout(r, 2500));
+      const about = async (m) => {
+        const src = m.look.coverMode === 'image' && (await store.getMade(id))?.src;
+        if (!src || !/epub/.test(src.type)) return false;
+        const { readEpubMeta } = await import('./type/epub.js');
+        return !!(await readEpubMeta(new Uint8Array(await src.arrayBuffer()))).cover?.plain;
+      };
+      const m = this.metas.find((x) => x.id === id);
+      const plain = m && (await about(m).catch(() => false));
+      const cur = this.metas.find((x) => x.id === id); // (the library may have been reloaded meanwhile)
+      if (!cur || cur.coverSeen) continue;
+      cur.coverSeen = 1;
+      if (!plain) {
+        await store.putBook(cur);
+        continue;
+      }
+      const pic = await createImageBitmap(await store.getCover(id));
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [pic.width, pic.height];
+      c.getContext('2d').drawImage(pic, 0, 0);
+      pic.close();
+      const was = chooseLook(id, cur.title, { ...analyseCover(c), designed: true });
+      const { cloth, ink, accent, coverMode } = chooseLook(id, cur.title, { designed: false });
+      // (a cloth of your own choice stays)
+      this.setLook(cur, near(cur.look.cloth, was.cloth) ? { cloth, ink, accent, coverMode } : { coverMode });
+    }
   }
 
   /** Its cover went outside or came back in. */
@@ -1010,6 +1096,7 @@ class App {
   async removeBook(meta) {
     if (this.reader.isOpen && this.reader.meta.id === meta.id) {
       this.pending = { remove: meta };
+      this.lexicon.drop();
       this.reader.close();
       return;
     }
@@ -1046,6 +1133,7 @@ class App {
     const ids = new Set(metas.map((m) => m.id));
     if (this.reader.isOpen && ids.has(this.reader.meta.id)) {
       this.pending = { removeMany: metas };
+      this.lexicon.drop();
       this.reader.close();
       return;
     }
@@ -1152,11 +1240,15 @@ class App {
   }
 
   async takeFolder(files, pathOf) {
-    let groups = folderShelves(files, pathOf);
-    if (!groups.length) {
+    const list = folderFiles(files, pathOf);
+    if (!list.length) {
       this.ui.toast(tr('No books in that folder'), 2600);
       return;
     }
+    // (a shelf's name was cut off once: it has all of it again)
+    for (const top of new Set(list.filter((x) => x.parts.length > 1).map((x) => x.parts[0])))
+      if (top.length > 40) for (const x of this.shelves) if (x.name === top.slice(0, 40).trim()) this.renameShelf(x.id, top);
+    let groups = destine(list, this.metas, this.shelves);
     // without folder paths (an older iPad) the files still make one new shelf; loose files dropped beside
     // folders are added the ordinary way
     const loose = groups.find((g) => !g.name);
@@ -1166,7 +1258,7 @@ class App {
     const reading = this.reader.isOpen;
     let done = 0;
     let lastId = null;
-    const report = { added: 0, moved: 0, skipped: 0, failed: [], shelves: [] };
+    const report = { added: 0, moved: 0, skipped: 0, failed: [], shelves: [], twins: [], first: null };
     try {
       if (this.group !== 'shelves') {
         this.group = 'shelves';
@@ -1174,9 +1266,10 @@ class App {
         this.ui.setSortLabel(this.arrangeLabel());
       }
       for (const g of groups) {
-        const name = g.name.trim().slice(0, 40) || tr('New shelf');
+        const name = g.name.trim() || tr('New shelf');
         let s = this.shelves.find((x) => x.name.toLowerCase() === name.toLowerCase());
-        if (!s) {
+        const made = !s;
+        if (made) {
           s = { id: newShelfId(), name };
           this.shelves.push(s);
           saveShelves(this.shelves);
@@ -1207,17 +1300,36 @@ class App {
         );
         done += g.files.length;
         const moved = [];
+        const changed = [];
         for (const { meta, file } of res.known) {
-          if (meta.shelf) continue;
-          meta.shelf = s.id;
-          meta.shelfName = s.name;
-          meta.section = g.sectionOf.get(file) || null;
-          moved.push(meta);
+          const its = g.sectionOf.get(file) || null;
+          if (!meta.shelf) {
+            meta.shelf = s.id;
+            meta.shelfName = s.name;
+            meta.section = its;
+            moved.push(meta);
+          } else if (meta.section && its && its.length > 60 && meta.section.length > 56 && meta.section.length <= 60 && its.startsWith(meta.section)) {
+            meta.section = its; // (cut off once, when it was typed)
+            changed.push(meta);
+          }
         }
-        if (moved.length) await store.putBooks(moved);
+        // the same file in two folders: it is one book, and stands where it was put with more care, not in the first box it was found in
+        for (const { meta, file, at } of res.twins) {
+          const its = g.sectionOf.get(file) || null;
+          if (partsOf(its).length > partsOf(meta.section).length) changed.push(Object.assign(meta, at, { section: its, fileName: file.name }));
+          report.twins.push(meta);
+        }
+        if (moved.length + changed.length) await store.putBooks([...new Set([...moved, ...changed])]);
+        if (made && !this.metas.some((m) => m.shelf === s.id)) {
+          // (all of it was here already, somewhere else: no empty shelf for that)
+          this.shelves = this.shelves.filter((x) => x !== s);
+          saveShelves(this.shelves);
+          report.shelves.pop();
+        }
+        report.first ||= res.known.length ? res.known[0].meta : null;
         report.added += res.added.length;
         report.moved += moved.length;
-        report.skipped += res.skipped.length - moved.length;
+        report.skipped += res.skipped.length - moved.length - res.twins.length;
         report.failed.push(...res.failed);
       }
       // the summary
@@ -1226,16 +1338,18 @@ class App {
       if (report.added || report.moved) {
         const n = report.added + report.moved;
         const secs = new Set(this.metas.filter((m) => report.shelves.some((x) => x.id === m.shelf) && m.section).map((m) => m.shelf + '|' + m.section)).size;
-        said.push(tr(!secs ? '{0} added to {1}' : secs === 1 ? '{0} added to {1} in {2} section' : '{0} added to {1} in {2} sections', n, shelfNames, secs));
-      } else said.push(tr('Nothing new for {0}', shelfNames));
-      this.importDone({ skipped: report.skipped, failed: report.failed, said }, 4200);
+        said.push(tr(!secs || report.twins.length ? '{0} added to {1}' : secs === 1 ? '{0} added to {1} in {2} folder' : '{0} added to {1} in {2} folders', n, shelfNames, secs));
+      } else said.push(shelfNames ? tr('Nothing new for {0}', shelfNames) : tr('Nothing new'));
+      const t = [...new Set(report.twins)];
+      if (t.length) said.push(tr('twice there: {0}', some(t.map((m) => m.title), 3)));
+      this.importDone({ skipped: report.skipped, failed: report.failed, said }, t.length ? 9000 : 4200);
       clearTimeout(this.importT);
       this.importT = 0;
       if (reading) this.libraryDirty = true;
       else {
-        await this.loadLibrary(lastId || (this.currentMeta() && this.currentMeta().id));
+        await this.loadLibrary(lastId || (report.first && report.first.id) || (this.currentMeta() && this.currentMeta().id));
         const last = report.shelves[report.shelves.length - 1];
-        const ri = this.shelf.rows.findIndex((r) => r.shelfId === last.id);
+        const ri = last ? this.shelf.rows.findIndex((r) => r.shelfId === last.id) : -1;
         if (ri >= 0 && ri !== this.shelf.r) this.shelf.goToRow(ri);
       }
     } finally {
@@ -1444,6 +1558,11 @@ class App {
   }
 
   onPointerDown(e) {
+    if (this.lexicon.alone && this.ui.chromeHidden && e.clientY < 70) {
+      this.woke = true;
+      return this.ui.pokeChrome(); // (as over your own book, below)
+    }
+    if (this.lexicon.on) return this.besideDown(e);
     if (this.reader.isOpen && this.ui.chromeHidden && (e.clientY < 70 || e.clientY > this.height - 90) && !this.reader.hitBook(e.clientX, e.clientY) && !this.reader.pickFlag(e.clientX, e.clientY)) {
       this.ui.pokeChrome(); // a touch at the top or bottom edge brings the bars back (but a page's corner is there to be taken hold of)
       this.woke = true; // (it only shows them: the button that is there now isn't meant by it)
@@ -1480,6 +1599,15 @@ class App {
       if (beside && this.reader.gesture) this.reader.gesture.quiet = true;
       return;
     }
+    if (this.bookcase.on || this.bookcase.pinch) return this.bookcase.down(e);
+    const one = this.shelfPointer;
+    if (one && one.type === 'touch' && e.pointerType === 'touch' && !one.lift) {
+      // two fingers: you step back from the table
+      clearTimeout(this.liftTimer);
+      this.shelfPointer = null;
+      if (one.moved) one.axis === 'y' ? this.shelf.rowDragEnd(0) : this.shelf.dragEnd(0);
+      return this.bookcase.pinchStart([[one.id, { x: one.lx, y: one.ly }], [e.pointerId, { x: e.clientX, y: e.clientY }]]);
+    }
     const sp = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: false, lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0, type: e.pointerType, axis: null, lift: false };
     this.shelfPointer = sp;
     // press and hold a book to lift it and carry it to a new place
@@ -1495,7 +1623,24 @@ class App {
     }, this.liftMs || 430);
   }
 
+  /** The lexicon is out: a touch on its part of the screen is for it, one on your book for that (gestures.js: aside). */
+  besideDown(e) {
+    try {
+      this.canvas.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* as above */
+    }
+    if (this.ui.panelMode) this.ui.closePanel();
+    if (this.ui.closePopovers()) return;
+    if (this.lexicon.has(e.clientX, e.clientY)) {
+      (this.forLexicon ||= new Set()).add(e.pointerId);
+      this.lexicon.input('pointerDown', e);
+    } else if (this.reader.isOpen) this.reader.pointerDown(e);
+  }
+
   onPointerMove(e) {
+    if (this.lexicon.alone && e.pointerType === 'mouse' && !e.buttons && e.clientY < 80) this.ui.pokeChrome();
+    if (this.lexicon.on && (e.buttons ? this.forLexicon?.has(e.pointerId) : this.lexicon.has(e.clientX, e.clientY))) return this.lexicon.input('pointerMove', e);
     if (this.reader.isOpen && e.pointerType === 'mouse' && !e.buttons) {
       // the mouse near the top or the bottom brings the bars; while you're close to the text, only right at the edge, and if it stays
       const { near } = this.reader;
@@ -1525,6 +1670,7 @@ class App {
       this.reader.pointerMove(e);
       return;
     }
+    if (this.bookcase.on || this.bookcase.pinch) return this.bookcase.move(e);
     const sp = this.shelfPointer;
     if (sp && sp.id === e.pointerId) {
       const dx = e.clientX - sp.x0;
@@ -1559,6 +1705,7 @@ class App {
   }
 
   onPointerUp(e) {
+    if (this.forLexicon?.delete(e.pointerId)) return void (this.lexicon.on && this.lexicon.input('pointerUp', e));
     if (this.lens && this.lens.id === e.pointerId) {
       const l = this.lens;
       this.lens = null;
@@ -1570,6 +1717,7 @@ class App {
       this.reader.pointerUp(e);
       return;
     }
+    if (this.bookcase.on || this.bookcase.pinch) return this.bookcase.up(e);
     const sp = this.shelfPointer;
     if (!sp || sp.id !== e.pointerId) return;
     this.shelfPointer = null;
@@ -1594,7 +1742,6 @@ class App {
     const hit = this.shelf.pick(this.ndc(e.clientX, e.clientY));
     if (!hit) return;
     if (hit.tab) return void this.shelf.select(hit.tab.section.from);
-    if (hit.plate) return void this.ui.openShelfPanel(hit.plate.row);
     if (hit.entry.row !== this.shelf.r) {
       // a book on another shelf of the bookcase: go there
       this.shelf.selectById(hit.entry.meta.id);
@@ -1629,7 +1776,8 @@ class App {
       changed = [res.entry.meta];
     }
     if (newSection && !changed.includes(meta)) changed.push(meta);
-    this.titles.set(this.shelf.entries.map((x) => x.meta));
+    this.sayTitles();
+    this.bookcase.stale();
     if (newSection) {
       // a section may have emptied: stand the shelf again from the books
       this.arrange(meta.id, { animate: true });
@@ -1645,11 +1793,12 @@ class App {
 
   onWheel(e) {
     e.preventDefault();
-    if (this.reader.isOpen) {
-      this.reader.wheel(e);
-      return;
-    }
-    // in the bookcase, a vertical wheel moves between shelves (one shelf per gesture)
+    if (this.lexicon.has(e.clientX, e.clientY)) return this.lexicon.input('wheel', e);
+    if (this.lexicon.alone) return; // (on its way)
+    if (this.reader.isOpen) return this.reader.wheel(e);
+    if (this.bookcase.on) return this.bookcase.wheel(e);
+    if (e.ctrlKey || e.metaKey) return void (e.deltaY > 4 && this.bookcase.stepBack());
+    // on a table with several shelves, a vertical wheel moves between them (one shelf per gesture)
     if (this.shelf.mode === 'case' && Math.abs(e.deltaY) > Math.abs(e.deltaX) * 1.5) {
       const now = performance.now();
       if (Math.abs(e.deltaY) > 4 && now - (this.rowWheelT || 0) > 380) this.shelf.stepRow(e.deltaY > 0 ? 1 : -1);
@@ -1673,17 +1822,19 @@ class App {
       if (this.magnifier.enabled && this.reader.isOpen) return this.toggleMagnifier();
     }
     if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f')) {
-      if (this.metas.length) this.ui.openSearch();
+      if (this.metas.length || this.lexicon.alone) this.ui.openSearch();
       e.preventDefault();
       return;
     }
     if (this.ui.panelMode) return; // (what lies behind an open panel isn't meant)
     const plain = !e.ctrlKey && !e.metaKey;
+    if ((plain || this.lexicon.alone) && this.lexicon.on && this.lexicon.key(e)) return e.preventDefault();
     if (plain && (e.key === 'l' || (e.key === 'c' && this.reader.isOpen))) {
       this.ui.toggleLightPop();
       e.preventDefault();
       return;
     }
+    if (this.lexicon.alone) return;
     if (this.reader.isOpen && this.reader.phase === 'closing' && (e.key === 'Enter' || e.key === ' ')) {
       // (on its way back to the shelf: open again as soon as it's there)
       this.pending = { id: this.reader.meta.id };
@@ -1699,7 +1850,12 @@ class App {
       if (this.reader.key(e)) e.preventDefault();
       return;
     }
+    if (this.bookcase.on && plain && this.bookcase.key(e)) return e.preventDefault();
     switch (e.key) {
+      case '-':
+        this.bookcase.stepBack();
+        e.preventDefault();
+        break;
       case 'ArrowRight':
         this.shelf.step(1);
         e.preventDefault();
@@ -1744,6 +1900,12 @@ class App {
     this.ui.syncLight(this.lighting);
   }
 
+  /** Does a book lie on the table (yours, or a dictionary by itself), and is not on its way back? */
+  get atTable() {
+    const { reader, lexicon } = this;
+    return (reader.isOpen && reader.phase !== 'closing') || !!(lexicon && lexicon.alone && !lexicon.leaving);
+  }
+
   /** Debug/testing: step the simulation by `sec` seconds without waiting for frames. */
   advance(sec, step = 1 / 60) {
     const n = Math.max(1, Math.round(sec / step));
@@ -1752,11 +1914,14 @@ class App {
       const dt = sec / n;
       this.clock += dt;
       this.shelf.update(dt);
+      this.bookcase.update(dt);
       this.reader.update(dt, this.clock);
+      this.lexicon.update(dt, this.clock);
       this.lighting.update(dt);
       this.palette.update(dt, this.lighting.evening);
     }
     this.stepping = false;
+    this.aim(); // (what is under a finger is asked of the camera)
     this.invalidate();
   }
 
@@ -1767,10 +1932,18 @@ class App {
     const z = isOpen ? zoom : 1;
     const x = this.cameraBase.x + (isOpen ? pan.x : 0);
     const y = this.cameraBase.y + (isOpen ? pan.y : 0);
-    if (cam.zoom === z && cam.position.x === x && cam.position.y === y) return false;
+    // (moved over for the lexicon: the picture goes, not the book)
+    const { aside } = this.reader;
+    const ax = aside ? aside.x * aside.k : 0;
+    const ay = aside ? aside.y * aside.k : 0;
+    const off = cam.view && cam.view.enabled ? cam.view : null;
+    if (cam.zoom === z && cam.position.x === x && cam.position.y === y && (off ? off.offsetX === -ax && off.offsetY === -ay : !ax && !ay)) return false;
+    if (ax || ay) cam.setViewOffset(this.width, this.height, -ax, -ay, this.width, this.height);
+    else if (off) cam.clearViewOffset();
     cam.zoom = z;
     cam.position.set(x, y, this.cameraBase.z);
     cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(); // (a touch may ask what lies under it before the next picture is drawn)
     this.stage.stale = true;
     this.dirty = Math.max(this.dirty, 2);
     return true;
@@ -1793,7 +1966,7 @@ class App {
     if (this.shelf.update(dt)) busy = true;
     if (this.reader.update(dt, this.clock)) busy = true;
     if (this.magnifier.enabled && this.magnifier.update(dt)) busy = true;
-    const lightFps = this.lighting.update(dt);
+    const lightFps = this.lighting.update(dt) * !this.bookcase.still; // (a flame that stayed on the table)
     if (this.palette.update(dt, this.lighting.evening)) busy = true;
     if (this.lighting.candleLit && t - (this.lightUiT || 0) > 0.5) {
       this.lightUiT = t;
@@ -1801,7 +1974,7 @@ class App {
     }
 
     // pending open once the shelf has settled
-    if (this.pending && this.pending.id && !this.pending.page && !this.reader.isOpen) {
+    if (this.pending && this.pending.id && !this.pending.page && !this.reader.isOpen && !this.bookcase.on) {
       const e = this.shelf.entries[this.shelf.selected];
       if (e && e.meta.id === this.pending.id && Math.abs(this.shelf.p - this.shelf.selected) < 0.02 && Math.abs(e.yaw) < 0.04) {
         const at = this.pending.at ?? null;
@@ -1810,17 +1983,20 @@ class App {
       }
     }
 
-    if (this.titles.update(dt, this.shelf.p)) busy = true;
+    if (this.bookcase.update(dt)) busy = true;
+    if (this.titles.update(dt, this.bookcase.on ? this.bookcase.line : this.shelf.p)) busy = true;
     if (this.peek) this.placePeek();
 
     const cam = this.camera;
+    const beside = this.lexicon.update(dt, this.clock); // (that alone: your book lies still)
     if (this.aim()) busy = true;
-    if (busy) this.dirty = Math.max(this.dirty, 2);
+    if (busy) this.stirred = true;
+    if (busy || beside) this.dirty = Math.max(this.dirty, 2);
     // a light alone needs only the frames it asks for (flames, leaves and rain 30 a second, or 15 where that is
     // hard work, a lamp none): kinder to the battery during a long sitting
-    if (lightFps && !busy && this.dirty === 0 && t - (this.lastRenderT || 0) >= 1 / (lightFps + 1)) {
+    if (lightFps && !busy && !beside && this.dirty === 0 && t - (this.lastRenderT || 0) >= 1 / (lightFps + 1)) {
       this.dirty = 1;
-      this.lightOnly = true;
+      this.lightOnly = this.stirred = true;
     }
     if (this.dirty > 0) {
       this.lastRenderT = t;
@@ -1840,7 +2016,12 @@ class App {
     // The page's background is drawn here too, so that every pixel leaves this canvas finished. (A clear canvas over the
     // page would have to ask the browser to add light to it, and not every browser does: some cut it off.)
     this.renderer.setClearColor(this.palette.bg, 1);
-    this.renderer.render(this.scene, cam);
+    const mine = () => this.renderer.render(this.scene, cam);
+    if (this.bookcase.on) this.bookcase.draw(this.renderer, cam);
+    else if (this.lexicon.on) this.lexicon.draw(this.renderer, mine, this.stirred);
+    else if (this.shelf.parting && !this.reader.isOpen) this.shelf.drawParting(this.renderer, this.scene, cam, this.palette.bg);
+    else mine();
+    this.stirred = false;
     this.renderer.setClearColor(0x000000, 0);
     if (this.magnifier.enabled && this.reader.isOpen) this.magnifier.render(this.renderer, this.scene, cam, this.stage.uniforms.under.value, this.reader.model.group.position.z);
   }

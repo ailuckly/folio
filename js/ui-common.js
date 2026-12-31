@@ -5,6 +5,12 @@ import { tr } from './lang.js';
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+/** Folio as an app of its own for a computer. */
+export const DESKTOP = 'https://github.com/proclus381/folio/releases/latest';
+/** Is there one for where this runs? In a browser on Windows, a Mac or Linux; not in that app itself, nor on a tablet or a phone. (An iPad calls itself a Mac.) */
+export const wantsDesktop = ({ userAgent = '', maxTouchPoints = 0 } = navigator, { protocol } = location) =>
+  /^https?:$/.test(protocol) && (/Windows NT/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints < 2) || (/X11|Wayland/.test(userAgent) && !/CrOS/.test(userAgent))) && !/Android|Mobile|Electron\//.test(userAgent);
+
 export const books = (n) => tr(n === 1 ? '{0} book' : '{0} books', n);
 
 /** A slider's track fills up to its value. */
